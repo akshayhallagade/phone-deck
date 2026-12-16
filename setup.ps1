@@ -1,8 +1,10 @@
 # One-click setup of Phone Deck on a Windows PC. Run "Setup Phone Deck.cmd" (it calls this).
-#   -Check   only say what would be done; change nothing.
+#   -Check             only say what would be done; change nothing.
+#   -BootHelper        also add the "before sign-in" helper (Windows asks for admin). See src/boot.js.
+#   -RemoveBootHelper  take that helper away again.
 # Steps: Node.js present? -> packages -> start at sign-in -> "Pair a phone" desktop shortcut
 #        -> firewall rule (asks for admin) -> start Phone Deck and open the pairing page.
-param([switch]$Check)
+param([switch]$Check, [switch]$BootHelper, [switch]$RemoveBootHelper)
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $todo = 0
@@ -52,6 +54,19 @@ else {
 
 Step 'Tailscale (to use the phone away from home)'
 if (Get-Command tailscale -ErrorAction SilentlyContinue) { Info 'installed' } else { Info 'not installed. Optional: winget install Tailscale.Tailscale, then sign in on the PC and the phone with the same account.' }
+
+if ($BootHelper -or $RemoveBootHelper) {
+  Step 'Before sign-in helper (restart / shut down from the phone at the sign-in screen)'
+  $task = 'Phone Deck (sign-in screen)'
+  if ($RemoveBootHelper) { $cmd = "schtasks /Delete /TN '$task' /F" ; Would 'remove the boot task' }
+  else {
+    $data = Join-Path $env:APPDATA 'PhoneDeck'
+    $run = "cmd /c set PHONEDECK_DATA=$data&& `"$node`" `"$here\src\boot.js`" >> `"$data\boot.log`" 2>&1"
+    $cmd = "schtasks /Create /TN '$task' /SC ONSTART /RU SYSTEM /RL HIGHEST /F /TR '$($run -replace "'", "''")'"
+    Would 'add a task that starts src\boot.js when Windows starts'
+  }
+  if (-not $Check) { Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '-NoProfile', '-Command', $cmd }
+}
 
 Step 'Start Phone Deck'
 $running = try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8765/api/hello).StatusCode -eq 200 } catch { $false }
