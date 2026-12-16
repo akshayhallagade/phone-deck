@@ -711,7 +711,7 @@ function fsLoad(p, force) {
   if (F.busy[key] || (!force && F.dirs[key] && Date.now() - F.dirs[key].at < 4000)) return;
   F.busy[key] = true;
   const cb = (d) => { F.busy[key] = false; F.dirs[key] = { at: Date.now(), d }; if (Z.zone === 'files' && F.path === p) renderZone(); };
-  cb.onErr = (msg) => { F.busy[key] = false; F.dirs[key] = { at: Date.now(), err: msg }; if (Z.zone === 'files' && F.path === p) renderZone(); };
+  cb.onErr = (msg) => { F.busy[key] = false; if (/reconnected|no answer|not connected/.test(msg)) { if (Z.zone === 'files') setTimeout(() => fsLoad(p), 1500); return; } F.dirs[key] = { at: Date.now(), err: msg }; if (Z.zone === 'files' && F.path === p) renderZone(); };
   dispCall(p ? { op: 'fsls', path: p } : { op: 'fshome' }, cb);
 }
 /** Ask the PC for icons we don't have yet (a few at a time, so the PC stays quick). */
@@ -2850,11 +2850,17 @@ function appTile(a, onOpen) {
 // ------------------------------------------------------------------ display extras
 let dispRid = 0;
 const dispWait = new Map();
+// A request whose answer never comes (the phone slept, the link blinked, the PC restarted) used to leave its page
+// "loading" for good. Now it fails after a while, and every waiting request fails at once when we reconnect,
+// so the page can simply ask again.
 function dispCall(msg, cb) {
   const rid = 'dp' + (++dispRid);
+  const fail = (why) => { if (dispWait.get(rid) !== cb) return; dispWait.delete(rid); cb?.onErr?.(why); };
   dispWait.set(rid, cb);
-  if (!send({ t: 'disp', rid, ...msg })) dispWait.delete(rid);
+  if (!send({ t: 'disp', rid, ...msg })) return setTimeout(() => fail('not connected'));
+  setTimeout(() => fail('no answer from the pc'), /prune|project|rmi|desktop|dockerdo/.test(msg.op) ? 6 * 60000 : 45000);
 }
+function dispFailAll(why) { for (const [rid, cb] of [...dispWait]) { dispWait.delete(rid); cb?.onErr?.(why); } }
 /** Small live pictures of each screen, only while the display page is open. */
 function dispThumbs() {
   Z.thumbAt = Date.now();
@@ -3421,6 +3427,7 @@ onMessage = function (m) {
   }
   _onMessage(m);
   if (m.t === 'init') {
+    dispFailAll('reconnected'); // answers to requests sent on the old connection will never come
     if (Z.on && root.hidden && $('#appScreen').hidden === false) showZones();
     watch();
     if (zonesActive()) renderZone();
