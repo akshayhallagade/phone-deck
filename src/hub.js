@@ -115,6 +115,7 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
   const power = createPower({ broadcast }); // sleep / restart / timers / battery (src/power.js)
   const quick = createQuick(); // Wi-Fi / Bluetooth / hotspot (src/quick.js)
   const docker = createDocker({ runInTerminal: require('./platform').runInTerminal }); // containers, images (src/docker.js)
+  const dev = require('./dev').createDev({ runInTerminal: require('./platform').runInTerminal, docker, dataDir: store.dataDir, getSettings }); // the VS Code project (src/dev.js)
   const watchers = (topic) => [...wss.clients].filter((ws) => ws.authed && ws.topics && ws.topics.has(topic));
   const sendTo = (topic, msg) => { const data = JSON.stringify(msg); for (const ws of watchers(topic)) if (ws.readyState === 1) ws.send(data); };
   if (obs) obs.onState = (st) => { const key = JSON.stringify(st); if (key !== last.obs) { last.obs = key; sendTo('obs', { t: 'obs', state: st }); } };
@@ -637,6 +638,7 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
     if (/^power/.test(m.op)) return power.op(m);
     if (/^quick/.test(m.op)) return quick.op(m);
     if (/^docker/.test(m.op)) return docker.op(m);
+    if (/^dev(state|run)$/.test(m.op)) return dev.op(m);
     if (m.op === 'kill') return endProcess(m.name);
     if (m.op === 'sysinfo') {
       const run = (cmd, args, ms) => new Promise((res) => execFile(cmd, args, { windowsHide: true, timeout: ms }, (e, out) => res(e ? '' : String(out))));

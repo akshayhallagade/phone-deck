@@ -28,7 +28,7 @@ function createDocker({ runInTerminal }) {
     statsRefresh();
     const containers = ps.map((c) => ({
       id: c.ID, name: c.Names, image: c.Image, state: c.State, status: c.Status, created: c.RunningFor,
-      project: label(c.Labels, 'com.docker.compose.project'), service: label(c.Labels, 'com.docker.compose.service'),
+      project: label(c.Labels, 'com.docker.compose.project'), workdir: label(c.Labels, 'com.docker.compose.project.working_dir'), service: label(c.Labels, 'com.docker.compose.service'),
       ports: [...new Set((c.Ports.match(/:(\d+)->(\d+)\/tcp/g) || []).map((p) => { const m = p.match(/:(\d+)->(\d+)/); return `${m[1]}:${m[2]}`; }))],
       ...(stats.map[c.ID] || {}),
     }));

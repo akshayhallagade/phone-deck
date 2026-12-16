@@ -17,7 +17,7 @@ const Z = {
   drag: false,
 };
 // The owner removed the git and VS code pages (zCode is kept; add 'code' back here to bring it back).
-const ZONES = ['media', 'web', 'files', 'focus', 'display', 'quick', 'sys', 'docker']; // everyday first, then pc controls, then dev
+const ZONES = ['media', 'web', 'files', 'focus', 'display', 'quick', 'sys', 'docker', 'dev']; // everyday first, then pc controls, then dev
 if (Z.zone === 'power') { Z.zone = 'quick'; LS.set('qTab', 'power'); } // power is a tab of quick now
 /** Pages shown in the menu: the PC's settings window can hide some. */
 const zonesShown = () => { const h = state.settings?.hiddenZones || []; const v = ZONES.filter((z) => !h.includes(z)); return v.length ? v : ZONES; };
@@ -242,7 +242,7 @@ function renderZone() {
   if (!(Z.zone === 'apps' && Z.appsEl && stage.firstChild === Z.appsEl)) stage.innerHTML = '';
   ctx.innerHTML = '';
   stage.className = 'zstage z-' + Z.zone;
-  try { ({  code: zCode, web: zWeb, files: zFiles, focus: zFocus, quick: zQuick, docker: zDocker, settings: zSettings, media: zMedia, display: zDisplay, sys: zSys })[Z.zone](stage, ctx); }
+  try { ({  code: zCode, web: zWeb, files: zFiles, focus: zFocus, quick: zQuick, docker: zDocker, dev: zDev, settings: zSettings, media: zMedia, display: zDisplay, sys: zSys })[Z.zone](stage, ctx); }
   catch (e) { stage.append(div('dim small pad', 'this page hit an error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]?.trim())); console.error(e); }
   fitLabels(stage); fitLabels(ctx);
 }
@@ -2718,9 +2718,10 @@ function startOpen() {
 const AUTO_RULES = [
   // [page, tab setter, test on (app, title)]
   ['focus', () => LS.set('focusTab', 'meeting'), (a, t) => /^(teams|ms-teams|zoom|webex|skype)$/.test(a) || (/^(chrome|msedge|firefox|brave|opera)$/.test(a) && /^Meet - |Google Meet|meet\.google\.com|Zoom Meeting|Zoom Workplace|Microsoft Teams|Webex/i.test(t))],
-  ['media', () => { Z.spotify.mediaTab = 'lib'; LS.set('mediaTab', 'lib'); }, (a) => a === 'spotify'],
+  ['media', () => { const t = Z.spotify.now?.playing ? 'now' : 'lib'; Z.spotify.mediaTab = t; LS.set('mediaTab', t); }, (a) => a === 'spotify'], // playing: now playing, else the library
   ['media', () => { Z.spotify.mediaTab = 'obs'; LS.set('mediaTab', 'obs'); }, (a) => a === 'obs64' || a === 'obs32'],
   ['web', null, (a) => /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/.test(a)],
+  ['dev', null, (a) => /^(code|code - insiders|cursor)$/.test(a)],
   ['files', null, (a) => a === 'explorer'],
   ['docker', null, (a) => /^docker desktop$|^docker$/.test(a)],
   ['sys', null, (a) => /^(taskmgr|resmon|perfmon)$/.test(a)],
@@ -2734,6 +2735,7 @@ function zAutoZone(f) {
   // newer Windows 11 runs Start (and its search) in SearchHost
   if (a === 'startmenuexperiencehost' || a === 'searchhost') { if (!Z.startOpen && !Z.typing && !document.querySelector('.afold-bg, dialog[open]')) { startOpen(); Z.startAuto = true; } return; }
   if (Z.startAuto) { Z.startAuto = false; if (Z.startOpen) startClose(); }
+  if (/^(code|code - insiders|cursor)$/.test(a) && / - (visual studio code|cursor)$/i.test(t)) { const was = Z.devTitle; Z.devTitle = t; if (Z.zone === 'dev' && devName(was) !== devName(t)) { Z.dev = null; devLoad(true); } }
   const rule = AUTO_RULES.find(([, , test]) => test(a, t));
   if (!rule) { if (!/^(searchhost|shellexperiencehost|startmenuexperiencehost|lockapp)$/.test(a)) Z.autoLast = null; return; } // other apps: stay where you are
   const [zone, tab] = rule;
@@ -2749,6 +2751,64 @@ function zAutoZone(f) {
     if (dir && FS().path !== dir) { const F = FS(); F.back.push(F.path); F.path = dir; LS.set('fsPath', dir); Z.fsScroll = 0; Z.fsFind = ''; fsLoad(dir); }
     if (Z.zone !== zone) setZone(zone); else renderZone();
   }, 600);
+}
+
+// ------------------------------------------------------------------ dev: the project open in VS Code on the pc (src/dev.js)
+const devName = (t) => { const p = String(t || '').split(' - '); return p.length > 1 ? p[p.length - 2] : ''; };
+function devLoad(force) {
+  if (!Z.devTitle || (Z.devBusy && Date.now() - Z.devAt < 10000) || (!force && Date.now() - (Z.devAt || 0) < 4000)) return;
+  Z.devBusy = true; Z.devAt = Date.now();
+  const cb = (d) => { Z.devBusy = false; const c = JSON.stringify(d) !== JSON.stringify(Z.dev); Z.dev = d; if (c && zonesActive() && Z.zone === 'dev' && !document.querySelector('.afold-bg')) renderZone(); };
+  cb.onErr = (m) => { Z.devBusy = false; Z.dev = { err: m }; if (Z.zone === 'dev') renderZone(); };
+  dispCall({ op: 'devstate', title: Z.devTitle }, cb);
+}
+setInterval(() => { if (zonesActive() && Z.zone === 'dev' && !document.hidden) devLoad(); }, 5000);
+function zDev(stage, ctx) {
+  devLoad(); const D = Z.dev;
+  const page = div('kpage dpage');
+  if (!Z.devTitle) { const c = div('knone'); c.append(iconSvg('code', 46), div('knone-t', 'open a project in VS Code on the pc'), div('dim small', 'this page shows its git, scripts and containers')); page.append(c); stage.append(page); return; }
+  if (!D) { page.append(div('skel', ''), div('skel', '')); stage.append(page); return; }
+  if (D.err || !D.dir) { const c = div('knone'); c.append(iconSvg('code', 46), div('knone-t', D.err || `can't find the folder of "${D.name || devName(Z.devTitle)}"`), div('dim small', 'open it once with File › Open Folder in VS Code')); page.append(c); stage.append(page); return; }
+  // project: name, folder, git
+  const top = div('qcard on dtop'); const h = div('qc-h'); h.append(iconSvg('code', 18), span('qc-n', D.name)); top.append(h, div('dim small dpath', D.dir));
+  if (D.git) {
+    const g = div('dgit'); g.append(span('dchip', '⎇ ' + D.git.branch));
+    if (D.git.ahead) g.append(span('dchip c-cyan', '↑' + D.git.ahead + ' to push')); if (D.git.behind) g.append(span('dchip c-amber', '↓' + D.git.behind + ' to pull'));
+    g.append(span('dchip ' + (D.git.changed ? 'c-amber' : 'c-green'), D.git.changed ? D.git.changed + ' changed' : 'clean'));
+    top.append(g);
+  } else top.append(div('dim small', 'not a git folder'));
+  page.append(top);
+  // scripts from package.json: tap = run it in a terminal on the pc, in the project folder
+  if (D.scripts?.length) {
+    page.append(div('dsec', 'scripts · runs in a terminal on the pc'));
+    const tiles = div('dtiles');
+    const main = /^(dev|start|serve|watch)$/;
+    for (const sc of [...D.scripts].sort((a, b) => main.test(b) - main.test(a))) {
+      const b = el('button', 'qt dtile' + (main.test(sc) ? ' on' : '')); b.append(iconSvg(main.test(sc) ? 'play' : /test/.test(sc) ? 'flask' : /build/.test(sc) ? 'box' : 'terminal', 16), span('qt-l', sc));
+      b.onclick = () => { vibrate(10); dispCall({ op: 'devrun', title: Z.devTitle, script: sc }, (d) => toast('running · ' + d.cmd)); };
+      tiles.append(b);
+    }
+    page.append(tiles);
+  }
+  // containers of this folder
+  const cs = D.docker?.containers || [];
+  if (cs.length) {
+    const up = cs.filter((c) => c.state === 'running').length; const proj = cs[0].project;
+    const bar = div('dsec'); bar.append(span('', `containers · ${up}/${cs.length} up`));
+    if (proj) { const b = el('button', 'fbtn dproj', up ? 'stop all' : 'start all'); b.onclick = () => { vibrate(10); b.textContent = '…'; dispCall({ op: 'dockerproject', project: proj, what: up ? 'stop' : 'start' }, () => { Z.dev = null; devLoad(true); }); }; bar.append(b); }
+    page.append(bar);
+    const row = div('dcont');
+    for (const c of cs) { const x = div('dchip ' + (c.state === 'running' ? 'c-green' : 'dim')); x.textContent = `${c.state === 'running' ? '●' : '○'} ${c.service || c.name}${c.ports?.length ? ' · ' + c.ports[0].split(':')[0] : ''}`; row.append(x); }
+    page.append(row);
+  }
+  stage.append(page);
+  // right: changed files
+  if (D.git?.files?.length) {
+    ctx.append(head('changed files', String(D.git.changed)));
+    const box = div('files');
+    for (const f of D.git.files) { const r = div('file'); r.append(span(/A|\?/.test(f.s) ? 'c-green' : /D/.test(f.s) ? 'c-red' : 'c-amber', f.s), span('fname', f.f)); box.append(r); }
+    ctx.append(box);
+  } else if (D.git) ctx.append(head('changed files'), div('dim small pad', 'nothing changed'));
 }
 
 /** This app's own settings, in the same style as the other pages (opens from Start). */

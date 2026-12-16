@@ -1042,3 +1042,16 @@ button.wrow:active { border-color: var(--green); }
 /* animated Terminal Deck icon in the top bar while the pc is away */
 .zb-mark { width: 36px; height: 36px; margin: -9px -4px -9px -8px; display: none; }
 .z.offline .zb-mark[src] { display: block; }
+
+/* ---------- dev page: the VS Code project on the pc ---------- */
+.z-dev { display: flex; flex-direction: column; }
+.dpage { overflow-y: auto; }
+.dtop .dpath { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dgit { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.dchip { font-size: 11px; padding: 4px 9px; border-radius: 9px; border: 1px solid var(--line); background: #ffffff06; white-space: nowrap; }
+.dsec { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; margin-top: 4px; }
+.dsec .dproj { margin-left: auto; padding: 5px 12px; font-size: 11px; text-transform: none; letter-spacing: 0; }
+.dtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.dtile { flex-direction: row; align-items: center; gap: 8px; }
+.dtile .qt-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dcont { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -223,8 +223,9 @@
     quick: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
     sys: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
     docker: '<path d="M3 13h18a7 7 0 0 1-7 7H9a6 6 0 0 1-6-7z"/><path d="M6 13V10h3v3M9 10V7h3v6M12 10h3v3"/>',
+    dev: '<path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>',
   };
-  const COLORS = ['#60a5fa', '#a78bfa', '#4ade80', '#fb923c', '#60a5fa', '#a78bfa', '#4ade80', '#fb923c'];
+  const COLORS = ['#60a5fa', '#a78bfa', '#4ade80', '#fb923c', '#60a5fa', '#a78bfa', '#4ade80', '#fb923c', '#60a5fa'];
   const svg = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">' + p + '</svg>';
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   let S = null; let pagesKey = null;
