@@ -6,100 +6,165 @@
   <title>Phone Deck · Pair a phone</title>
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
   <style>
-    :root { color-scheme: dark; }
-    body { margin: 0; min-height: 100vh; background: #0b0f17; color: #e8edf5; font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
-      display: flex; align-items: center; justify-content: center; padding: 32px; box-sizing: border-box; }
-    .card { background: #151b27; border-radius: 24px; padding: 32px; max-width: 760px; width: 100%;
-      display: grid; grid-template-columns: auto 1fr; gap: 32px; align-items: center; }
-    @media (max-width: 700px) { .card { grid-template-columns: 1fr; text-align: center; } }
-    .qr { background: #fff; border-radius: 16px; padding: 10px; width: 280px; height: 280px; margin: auto; }
+    :root { color-scheme: dark; --bg: #0b0f17; --card: #131a26; --card2: #182131; --line: #222c3d; --line2: #2c3850; --text: #e8edf5; --dim: #8b96a8; --faint: #5d6880;
+            --blue: #3b82f6; --violet: #7c3aed; --green: #22c55e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(70% 60% at 15% 0%, #3b82f614, transparent), radial-gradient(60% 60% at 100% 100%, #7c3aed14, transparent), var(--bg);
+           color: var(--text); font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+    .top { display: flex; align-items: center; gap: 12px; padding: 18px 28px; }
+    .top a { color: var(--dim); text-decoration: none; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; }
+    .top a:hover { color: var(--text); background: #ffffff0a; }
+    .top svg { width: 16px; height: 16px; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 4px 28px 40px; }
+    h1 { font: 600 28px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0 0 4px; text-align: center; }
+    .sub { color: var(--dim); text-align: center; margin: 0 0 28px; }
+
+    /* steps */
+    .steps { display: flex; justify-content: center; gap: 8px; margin-bottom: 22px; }
+    .step { display: flex; align-items: center; gap: 9px; color: var(--faint); font-weight: 500; }
+    .step i { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line2); display: grid; place-items: center; font-style: normal; font-size: 12.5px; font-weight: 700; }
+    .step.on { color: var(--text); } .step.on i { background: linear-gradient(135deg, var(--blue), var(--violet)); border-color: transparent; color: #fff; }
+    .step.done { color: var(--dim); } .step.done i { background: #22c55e22; border-color: #22c55e66; color: #4ade80; }
+    .bar { width: 46px; height: 1.5px; background: var(--line2); align-self: center; }
+
+    .main { display: grid; grid-template-columns: 330px 1fr; gap: 0; background: var(--card); border: 1px solid var(--line2); border-radius: 20px; overflow: hidden; box-shadow: 0 30px 60px #0006; }
+    .left { padding: 28px; background: linear-gradient(160deg, #1a2436, #131a26); display: flex; flex-direction: column; align-items: center; gap: 16px; border-right: 1px solid var(--line); }
+    .qr { width: 260px; height: 260px; background: #fff; border-radius: 18px; padding: 12px; box-shadow: 0 0 0 6px #ffffff0d, 0 18px 40px #0008; position: relative; }
     .qr svg { width: 100%; height: 100%; display: block; }
-    h1 { margin: 0 0 6px; font-size: 26px; }
-    .muted { color: #8b97ab; }
-    .pin { font: 700 52px/1 ui-monospace, Consolas, monospace; letter-spacing: 6px; margin: 8px 0 4px; }
-    .url { font-family: ui-monospace, Consolas, monospace; background: #0b0f17; padding: 6px 10px; border-radius: 8px; display: inline-block; }
-    ol { padding-left: 20px; margin: 12px 0; }
-    button { border: 0; background: #1e2636; color: #e8edf5; padding: 8px 14px; border-radius: 10px; font: inherit; cursor: pointer; }
-    button:hover { background: #2b3547; }
-    .devices { grid-column: 1 / -1; border-top: 1px solid #253045; padding-top: 18px; }
-    .device { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; gap: 12px; }
-    select { background: #0b0f17; color: #e8edf5; border: 1px solid #2b3547; border-radius: 8px; padding: 4px 8px; font: inherit; }
+    .qr::after { content: ''; position: absolute; left: 12px; right: 12px; top: 12px; height: 2px; background: linear-gradient(90deg, transparent, var(--blue), transparent); box-shadow: 0 0 12px var(--blue); animation: scan 2.6s ease-in-out infinite; opacity: .8; }
+    @keyframes scan { 0%, 100% { top: 14px; } 50% { top: calc(100% - 16px); } }
+    .hint { color: var(--dim); font-size: 12.5px; text-align: center; max-width: 260px; }
+    .nets { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .net { border: 1px solid var(--line2); background: #0b0f1788; color: var(--dim); padding: 5px 12px; border-radius: 20px; font: inherit; font-size: 12.5px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .net:hover { color: var(--text); }
+    .net.on { color: var(--text); border-color: var(--blue); background: #3b82f61f; }
+    .net small { color: #4ade80; font-size: 11px; }
+    .addr { font: 12px "Cascadia Mono", Consolas, monospace; color: var(--faint); user-select: text; }
+
+    .right { padding: 28px 32px; display: flex; flex-direction: column; }
+    .how { list-style: none; padding: 0; margin: 0 0 24px; counter-reset: n; }
+    .how li { display: flex; gap: 14px; padding: 9px 0; counter-increment: n; }
+    .how li::before { content: counter(n); flex: none; width: 24px; height: 24px; border-radius: 8px; background: var(--card2); border: 1px solid var(--line2); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--dim); }
+    .how b { color: var(--text); font-weight: 600; }
+    .how span { color: var(--dim); }
+    .pinbox { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+    .pinlabel { display: flex; align-items: center; color: var(--dim); font-size: 12.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 12px; }
+    .pinlabel .sp { flex: 1; }
+    .digits { display: flex; gap: 8px; align-items: center; }
+    .digits b { width: 50px; height: 62px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line2); display: grid; place-items: center; font: 600 32px "Cascadia Mono", Consolas, monospace; color: #fff; }
+    .digits .gap { width: 10px; }
+    .digits.flash b { animation: flash .5s ease; } @keyframes flash { 40% { border-color: var(--blue); background: #3b82f62a; } }
+    button { border: 1px solid var(--line2); background: var(--card2); color: var(--text); padding: 6px 12px; border-radius: 9px; font: inherit; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    button:hover { background: #1f2a3d; border-color: #3a4866; }
+    button svg { width: 14px; height: 14px; }
+    .apk { margin-top: auto; padding-top: 22px; display: flex; gap: 16px; align-items: center; }
+    .apk .qr2 { width: 92px; height: 92px; background: #fff; border-radius: 12px; padding: 6px; flex: none; }
+    .apk .qr2 svg { width: 100%; height: 100%; display: block; }
+    .apk b { display: block; font-weight: 600; }
+    .apk span { color: var(--dim); font-size: 12.5px; }
+    .foot { text-align: center; color: var(--faint); font-size: 12.5px; margin-top: 18px; }
+    .foot a { color: var(--dim); }
+
+    /* paired! */
+    .done { position: fixed; inset: 0; z-index: 10; background: #0b0f17f2; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .3s; }
+    .done.show { opacity: 1; pointer-events: auto; }
+    .done .c { text-align: center; }
+    .tick { width: 96px; height: 96px; border-radius: 50%; background: #22c55e22; display: grid; place-items: center; margin: 0 auto 20px; box-shadow: 0 0 0 10px #22c55e0f; }
+    .tick svg { width: 46px; height: 46px; color: #4ade80; stroke-dasharray: 30; stroke-dashoffset: 30; }
+    .done.show .tick svg { animation: draw .5s .2s ease forwards; } @keyframes draw { to { stroke-dashoffset: 0; } }
+    .done h2 { font: 600 26px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0 0 6px; }
+    .done p { color: var(--dim); margin: 0 0 22px; }
+    .primary { background: linear-gradient(135deg, var(--blue), var(--violet)); border: 0; color: #fff; padding: 10px 20px; font-weight: 600; }
+    .primary:hover { filter: brightness(1.12); }
+    @media (max-width: 760px) { .main { grid-template-columns: 1fr; } .left { border-right: 0; border-bottom: 1px solid var(--line); } .steps .bar, .step span { display: none; } }
   </style>
 </head>
 <body>
-  <a href="/settings" style="position:fixed;top:18px;left:20px;color:#8b96a8;text-decoration:none;font-size:14px">&larr; Settings</a>
-  <div class="card">
-    <div class="qr" id="qr"></div>
-    <div>
-      <h1>Pair your phone</h1>
-      <ol class="muted">
-        <li>Connect your phone to the <b>same Wi-Fi or Tailscale</b> as this PC.</li>
-        <li>In the Phone Deck app, tap <b>scan qr</b> and scan this code (the phone camera would open it in Chrome instead).</li>
-        <li>Enter the PIN.</li>
-      </ol>
-      <div class="muted">PIN</div>
-      <div class="pin" id="pin">––– –––</div>
-      <button id="newPin">New PIN</button>
-      <p class="muted" style="margin-top:16px">Address: <span class="url" id="url"></span></p>
-      <p class="muted" id="addrPick" hidden>Wrong network? Use:
-        <select id="addrSelect"></select></p>
+  <div class="top"><a href="/settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>Settings</a></div>
+  <div class="wrap">
+    <h1>Pair a phone</h1>
+    <p class="sub">Takes about 20 seconds. You only do this once per phone.</p>
+
+    <div class="steps">
+      <div class="step" id="s1"><i>1</i><span>Get the app</span></div><div class="bar"></div>
+      <div class="step on" id="s2"><i>2</i><span>Scan</span></div><div class="bar"></div>
+      <div class="step" id="s3"><i>3</i><span>Enter PIN</span></div>
     </div>
-    <div class="devices" id="apkBox" hidden>
-      <b>Android app</b>
-      <p class="muted">Scan to download the app on your phone: <span class="url" id="apkUrl"></span></p>
-      <div class="qr" id="apkQr" style="width:180px;height:180px;margin:0"></div>
+
+    <div class="main">
+      <div class="left">
+        <div class="qr" id="qr"></div>
+        <div class="hint">Scan with <b>scan qr</b> inside the Phone Deck app, not the phone camera.</div>
+        <div class="nets" id="nets"></div>
+        <div class="addr" id="url"></div>
+      </div>
+      <div class="right">
+        <ol class="how">
+          <li><div><b>Open Phone Deck on your phone</b><br><span>Phone on the same Wi-Fi as this PC, or Tailscale switched on.</span></div></li>
+          <li><div><b>Tap "scan qr" and scan the code</b><br><span>Or type the address under the code.</span></div></li>
+          <li><div><b>Type this PIN on the phone</b><br><span>It works once, for one phone.</span></div></li>
+        </ol>
+        <div class="pinbox">
+          <div class="pinlabel">PIN<span class="sp"></span><button id="newPin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>New PIN</button></div>
+          <div class="digits" id="pin"></div>
+        </div>
+        <div class="apk" id="apkBox" hidden>
+          <div class="qr2" id="apkQr"></div>
+          <div><b>No app yet?</b><span>Scan this with the phone's camera to download Phone Deck for Android, then install it.</span></div>
+        </div>
+      </div>
     </div>
-    <div class="devices">
-      <b>Paired phones</b>
-      <div id="devices" class="muted">None yet.</div>
-      <p class="muted" style="font-size:13px">Settings and buttons are saved in <span id="dataDir"></span></p>
-    </div>
+    <div class="foot" id="foot"></div>
   </div>
+
+  <div class="done" id="done"><div class="c">
+    <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2 id="doneT">Paired!</h2>
+    <p>Your phone can now control this PC, at home and (with Tailscale) anywhere.</p>
+    <button class="primary" onclick="location.href='/settings'">Done</button>
+    <button onclick="document.getElementById('done').classList.remove('show')" style="margin-left:8px">Pair another</button>
+  </div></div>
+
   <script>
-    let chosen = null;
+    const $ = (id) => document.getElementById(id);
+    const VIRTUAL = /vEthernet|WSL|Hyper-V|VirtualBox|VMware|Loopback|Docker/i;
+    let chosen = null; let known = null; let lastPin = '';
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     async function load() {
-      const res = await fetch('/api/local/info');
-      const info = await res.json();
-      // Default to the Tailscale address: it works at home and away, while the Wi-Fi one only works at home.
-      const pick = info.addresses.find((a) => a.url === chosen) || info.addresses.find((a) => a.name === "Tailscale");
-      const addr = pick ? pick.url : info.url;
-      document.getElementById('url').textContent = addr;
-      document.getElementById('qr').innerHTML = pick ? pick.qr : info.qr;
-      document.getElementById('pin').textContent = info.pin.slice(0, 3) + ' ' + info.pin.slice(3);
-      document.getElementById('dataDir').textContent = info.dataDir;
-      document.getElementById('apkBox').hidden = !info.apk;
-      if (info.apk) { document.getElementById('apkUrl').textContent = info.apk.url; document.getElementById('apkQr').innerHTML = info.apk.qr; }
-
-      const sel = document.getElementById('addrSelect');
-      document.getElementById('addrPick').hidden = info.addresses.length < 2;
-      if (sel.options.length !== info.addresses.length) {
-        sel.innerHTML = info.addresses.map((a) => `<option value="${a.url}">${a.url} (${a.name})</option>`).join('');
+      const info = await (await fetch('/api/local/info')).json();
+      // networks the phone can really use (virtual adapters for WSL/Docker are hidden)
+      let nets = info.addresses.filter((a) => !VIRTUAL.test(a.name));
+      if (!nets.length) nets = info.addresses;
+      // Tailscale first: it works at home and away
+      nets.sort((a, b) => (b.name === 'Tailscale') - (a.name === 'Tailscale'));
+      const pick = nets.find((a) => a.url === chosen) || nets[0];
+      $('qr').innerHTML = pick ? pick.qr : info.qr;
+      $('url').textContent = pick ? pick.url : info.url;
+      $('nets').innerHTML = nets.length > 1 ? nets.map((a) => '<button class="net' + (a === pick ? ' on' : '') + '" data-u="' + esc(a.url) + '">' + esc(a.name === 'Wi-Fi' ? 'Home Wi-Fi' : a.name) + (a.name === 'Tailscale' ? ' <small>works anywhere</small>' : '') + '</button>').join('') : '';
+      document.querySelectorAll('.net').forEach((b) => b.onclick = () => { chosen = b.dataset.u; load(); });
+      // PIN as digit boxes
+      if (info.pin !== lastPin) {
+        $('pin').innerHTML = [...info.pin].map((d, i) => (i === 3 ? '<span class="gap"></span>' : '') + '<b>' + d + '</b>').join('');
+        if (lastPin) { $('pin').classList.remove('flash'); void $('pin').offsetWidth; $('pin').classList.add('flash'); }
+        lastPin = info.pin;
       }
-      sel.value = addr;
-
-      const list = document.getElementById('devices');
-      list.innerHTML = info.clients.length ? '' : 'None yet.';
-      for (const c of info.clients) {
-        const row = document.createElement('div');
-        row.className = 'device';
-        const seen = c.online ? '<span style="color:#4ADE80">● connected now</span>' : c.lastSeen ? 'last seen ' + new Date(c.lastSeen).toLocaleString() : 'never connected';
-        row.innerHTML = `<span><b style="color:#e8edf5"></b> · ${seen}</span>`;
-        row.querySelector('b').textContent = c.name;
-        const btn = document.createElement('button');
-        btn.textContent = 'Remove';
-        btn.onclick = async () => {
-          if (!confirm('Remove ' + c.name + '? It will need a new PIN.')) return;
-          await fetch('/api/local/revoke', { method: 'POST', body: JSON.stringify({ id: c.id }) });
-          load();
-        };
-        row.append(btn);
-        list.append(row);
+      $('apkBox').hidden = !info.apk;
+      if (info.apk) $('apkQr').innerHTML = info.apk.qr;
+      const n = info.clients.length;
+      $('foot').innerHTML = n ? n + ' phone' + (n > 1 ? 's' : '') + ' already paired · <a href="/settings#phones">manage</a>' : '';
+      // a new phone appeared: celebrate
+      const ids = info.clients.map((c) => c.id);
+      if (known && ids.some((id) => !known.includes(id))) {
+        const c = info.clients.find((x) => !known.includes(x.id));
+        $('doneT').textContent = (c?.name || 'Phone') + ' is paired!';
+        $('done').classList.add('show');
+        ['s1', 's2', 's3'].forEach((s) => { $(s).className = 'step done'; });
       }
+      known = ids;
     }
-    document.getElementById('newPin').onclick = async () => { await fetch('/api/local/new-pin', { method: 'POST' }); load(); };
-    document.getElementById('addrSelect').onchange = (e) => { chosen = e.target.value; load(); };
-    load();
-    setInterval(load, 3000);
+    $('newPin').onclick = async () => { await fetch('/api/local/new-pin', { method: 'POST' }); load(); };
+    document.addEventListener('contextmenu', (e) => { if (!e.target.closest('.addr')) e.preventDefault(); });
+    load(); setInterval(load, 2000);
   </script>
 </body>
 </html>
