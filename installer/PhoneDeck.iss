@@ -1,4 +1,4 @@
-﻿; Phone Deck installer (Inno Setup 6). Build it with installer\build.ps1, which first gathers the files into installer\stage.
+; Phone Deck installer (Inno Setup 6). Build it with installer\build.ps1, which first gathers the files into installer\stage.
 #define AppVer GetEnv("PD_VERSION")
 #if AppVer == ""
   #define AppVer "0.0.0"
@@ -62,7 +62,6 @@ Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Phone Deck"""; Flags: runhidden; Check: IsAdminInstallMode; RunOnceId: fw
 
 [UninstallDelete]
-Type: files; Name: "{userstartup}\Phone Deck.vbs"
 Type: filesandordirs; Name: "{app}"
 
 [Code]
@@ -94,8 +93,14 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var Txt: AnsiString;
 begin
+  // remove start-at-sign-in only if it starts THIS copy (another Phone Deck, e.g. a developer copy, keeps its own)
+  if (CurUninstallStep = usUninstall) and LoadStringFromFile(StartupFile(''), Txt) and (Pos(Lowercase(ExpandConstant('{app}')), Lowercase(String(Txt))) > 0) then
+    DeleteFile(StartupFile(''));
   if (CurUninstallStep = usPostUninstall) and DirExists(ExpandConstant('{userappdata}\PhoneDeck')) then
-    if MsgBox('Also delete your Phone Deck data (paired phones, buttons, settings)?' + #13#10 + 'Choose No to keep it for a later install.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    // SuppressibleMsgBox: a silent uninstall (/SUPPRESSMSGBOXES) answers No and keeps the data.
+    // (A plain MsgBox answered Yes there and deleted it: never again.)
+    if (not UninstallSilent) and (SuppressibleMsgBox('Also delete your Phone Deck data (paired phones, buttons, settings)?' + #13#10 + 'Choose No to keep it for a later install.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES) then
       DelTree(ExpandConstant('{userappdata}\PhoneDeck'), True, True, True);
 end;
