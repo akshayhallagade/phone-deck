@@ -35,7 +35,7 @@ static class Program
 
     class DeckWindow : Form
     {
-        readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(11, 15, 23) };
+        readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(11, 14, 12) };
         readonly System.Windows.Forms.Timer ask;
         string page;
         bool startedAgent;
@@ -45,7 +45,7 @@ static class Program
             this.page = page;
             Text = "Phone Deck";
             Icon = new Icon(typeof(Program).Assembly.GetManifestResourceStream("PhoneDeck.app.ico"));
-            BackColor = Color.FromArgb(11, 15, 23);
+            BackColor = Color.FromArgb(11, 14, 12);
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(1040, 820);
             MinimumSize = new Size(560, 520);
@@ -111,14 +111,14 @@ static class Program
         {
             base.OnHandleCreated(e);
             int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4);
-            int caption = 0x00170F0B; DwmSetWindowAttribute(Handle, 35, ref caption, 4); // title bar colour (Windows 11)
+            int caption = 0x000C0E0B; DwmSetWindowAttribute(Handle, 35, ref caption, 4); // title bar colour (Windows 11)
         }
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
         const string Waiting = """
-<!doctype html><meta charset=utf-8><body style="margin:0;height:100vh;display:grid;place-items:center;background:#0b0f17;color:#9CA3AF;font:15px 'Segoe UI',sans-serif">
-<div style="text-align:center"><div style="width:26px;height:26px;margin:0 auto 18px;border:3px solid #1f2a24;border-top-color:#3b82f6;border-radius:50%;animation:s 1s linear infinite"></div>
-Starting Phone Deck…</div><style>@keyframes s{to{transform:rotate(360deg)}}</style>
+<!doctype html><meta charset=utf-8><body style="margin:0;height:100vh;display:grid;place-items:center;background:#0B0E0C;color:#8BA294;font:13px Consolas,monospace">
+<div style="text-align:center"><div style="width:26px;height:26px;margin:0 auto 18px;border:3px solid #25322A;border-top-color:#4ADE80;border-radius:50%;animation:s 1s linear infinite"></div>
+starting phone deck…</div><style>@keyframes s{to{transform:rotate(360deg)}}</style>
 """;
     }
 }
