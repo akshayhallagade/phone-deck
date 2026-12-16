@@ -395,6 +395,7 @@ public static class PdHub {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  public static long Fg() { return GetForegroundWindow().ToInt64(); }
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
@@ -857,6 +858,9 @@ while ($true) {
       'vdmove'   { Use-Vd; [PdVd.Vd]::Move([IntPtr][long]$a[0], $a[1]); '"ok"' }
       # browsers that have a real window (Edge can run in the background with none)
       'brwins'   { ConvertTo-Json -Compress -InputObject @(Get-Process chrome, msedge, brave, vivaldi -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.ProcessName.ToLower() } | Select-Object -Unique) }
+      # the folder shown in the File Explorer window in front ("" when it isn't a normal folder)
+      'expath'   { $fg = [PdHub]::Fg(); $w = @((New-Object -ComObject Shell.Application).Windows()) | Where-Object { try { $_.HWND -eq $fg } catch { $false } } | Select-Object -First 1
+                   $p = ''; try { $p = [string]$w.Document.Folder.Self.Path } catch { }; if ($p -notmatch '^[A-Za-z]:\\|^\\\\') { $p = '' }; ConvertTo-Json -Compress $p }
       'minall'   { (New-Object -ComObject Shell.Application).MinimizeAll(); '"ok"' }
       'swap'     { [PdHub]::Swap($a[0], $a[1]); '"ok"' }
       'live'     { Get-Live ([int]$a[0]) ([int]$a[1]) ([int]$a[2]) ([int]$a[3]) }

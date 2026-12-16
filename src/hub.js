@@ -926,7 +926,7 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
 
   function stop() { focus.stop(); power.stop(); quick.stop(); for (const k of Object.keys(timers)) { clearInterval(timers[k]); delete timers[k]; } hub.stop(); media.stop(); if (obs) obs.close(); }
 
-  return { handle, updateTimers, stop };
+  return { handle, updateTimers, stop, call: (...a) => hub.call(...a) };
 }
 
 module.exports = { mergeStart, createHub, desktops };

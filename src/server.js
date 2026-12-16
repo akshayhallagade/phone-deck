@@ -384,7 +384,9 @@ function startFocusWatch() {
       const f = await input.foreground();
       if (f.app && (f.app !== focus.app || f.title !== focus.title)) { // the title too: a Meet tab in Chrome is a meeting
         Object.assign(focus, f);
-        broadcast({ t: 'focus', app: f.app, title: f.title });
+        // File Explorer: also the folder it shows, so the phone's files page can open the same one
+        const path = /^explorer$/i.test(f.app) ? await hubMgr.call('expath').catch(() => '') : undefined;
+        broadcast({ t: 'focus', app: f.app, title: f.title, path });
       }
     } catch { /* helper restarting */ }
     busy = false;

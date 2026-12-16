@@ -2734,12 +2734,15 @@ function zAutoZone(f) {
   if (!rule) { if (!/^(searchhost|shellexperiencehost|startmenuexperiencehost|lockapp)$/.test(a)) Z.autoLast = null; return; } // other apps: stay where you are
   const [zone, tab] = rule;
   // the PC also reports title changes (a Meet tab in Chrome): act only when the right page changes
-  const k = zone + (tab ? String(tab) : ''); if (k === Z.autoLast) return; Z.autoLast = k;
+  // File Explorer: follow the folder too, even when the files page is already open
+  const dir = zone === 'files' && f.path ? f.path : '';
+  const k = zone + (tab ? String(tab) : '') + dir; if (k === Z.autoLast) return; Z.autoLast = k;
   if (!zonesShown().includes(zone)) return;
   clearTimeout(autoTimer);
   autoTimer = setTimeout(() => {
     if (Date.now() - (Z.manualAt || 0) < 30000 || Z.typing || Z.startOpen || document.querySelector('.afold-bg, dialog[open]')) return;
     tab?.();
+    if (dir && FS().path !== dir) { const F = FS(); F.back.push(F.path); F.path = dir; LS.set('fsPath', dir); Z.fsScroll = 0; Z.fsFind = ''; fsLoad(dir); }
     if (Z.zone !== zone) setZone(zone); else renderZone();
   }, 600);
 }
