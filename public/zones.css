@@ -1018,3 +1018,23 @@ button.wrow:active { border-color: var(--green); }
 /* app update ready: a dot on Start, a green button in its bottom row */
 .zrail .zstart { position: sticky; } .zrail .zstart.upd::after { content: ''; position: absolute; top: 10px; right: 14px; width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
 .sf-b.sf-upd { color: #0B0E0C; background: var(--green); border-color: var(--green); font-weight: 700; }
+
+/* ---------- settings page (opens from Start) ---------- */
+.z-settings { display: flex; flex-direction: column; }
+.spage { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
+.scard { gap: 2px; padding: 10px 14px; }
+.scard .qc-h { margin-bottom: 4px; }
+.scard .qc-h svg { color: var(--cyan); }
+.srow { display: flex; align-items: center; gap: 10px; min-height: 42px; border-top: 1px solid var(--line); padding: 4px 0; }
+.scard .qc-h + .srow { border-top: 0; }
+.srow-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.srow-t > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scard > .fbtn { align-self: flex-start; margin-top: 6px; display: inline-flex; gap: 6px; align-items: center; }
+.spill { font-size: 10px; padding: 3px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--dim); }
+.spill.on { color: var(--green); border-color: #4ADE8066; background: var(--sel); }
+.stiles { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+.sinput { width: 55%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; color: var(--text); padding: 7px 9px; font: inherit; font-size: 12px; }
+.sinput:focus { outline: none; border-color: var(--green); }
+.sseg { width: 70%; }
+.sseg .wsegb { font-size: 10.5px; padding: 7px 2px; }
+.fbtn.sdanger { color: var(--red); border-color: #F8717155; display: inline-flex; gap: 6px; align-items: center; }

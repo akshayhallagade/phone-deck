@@ -22,7 +22,7 @@ if (Z.zone === 'power') { Z.zone = 'quick'; LS.set('qTab', 'power'); } // power 
 /** Pages shown in the menu: the PC's settings window can hide some. */
 const zonesShown = () => { const h = state.settings?.hiddenZones || []; const v = ZONES.filter((z) => !h.includes(z)); return v.length ? v : ZONES; };
 if (Z.zone === 'apps') Z.zone = 'web'; // apps opens from the start button now
-if (!ZONES.includes(Z.zone)) Z.zone = 'web'; // a removed page was last open
+if (!ZONES.includes(Z.zone) && Z.zone !== 'settings') Z.zone = 'web'; // a removed page was last open (settings opens from Start)
 const SVGNS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 const div = (cls, text) => el('div', cls, text);
@@ -96,7 +96,7 @@ function fadeArt(node, key, url) {
   artSeen[key] = url;
 }
 function setZone(z) {
-  if (!ZONES.includes(z)) return;
+  if (!ZONES.includes(z) && z !== 'settings') return;
   Z.zone = z; LS.set('zone', z);
   const idx = state.deck ? deck().pages.findIndex((p) => p.id === z) : -1;
   if (idx >= 0) { state.page = idx; LS.set('page', idx); }
@@ -122,7 +122,7 @@ function renderRail() {
   const rail = $z('.zrail');
   rail.innerHTML = '';
   const shown = zonesShown();
-  if (!shown.includes(Z.zone)) { Z.zone = shown[0]; LS.set('zone', Z.zone); setTimeout(() => { renderZone(); watch(); }); }
+  if (!shown.includes(Z.zone) && Z.zone !== 'settings') { Z.zone = shown[0]; LS.set('zone', Z.zone); setTimeout(() => { renderZone(); watch(); }); }
   for (const z of shown) {
     const label = { code: 'VS code' }[z] || z; // what the rail shows; the page id stays the same
     const b = el('button', z === Z.zone ? 'on' : '', z === Z.zone ? `[${label}]` : label);
@@ -239,7 +239,7 @@ function renderZone() {
   if (!(Z.zone === 'apps' && Z.appsEl && stage.firstChild === Z.appsEl)) stage.innerHTML = '';
   ctx.innerHTML = '';
   stage.className = 'zstage z-' + Z.zone;
-  try { ({  code: zCode, web: zWeb, files: zFiles, focus: zFocus, quick: zQuick, docker: zDocker, media: zMedia, display: zDisplay, sys: zSys })[Z.zone](stage, ctx); }
+  try { ({  code: zCode, web: zWeb, files: zFiles, focus: zFocus, quick: zQuick, docker: zDocker, settings: zSettings, media: zMedia, display: zDisplay, sys: zSys })[Z.zone](stage, ctx); }
   catch (e) { stage.append(div('dim small pad', 'this page hit an error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]?.trim())); console.error(e); }
   fitLabels(stage); fitLabels(ctx);
 }
@@ -2712,16 +2712,84 @@ function startOpen() {
   const foot = div('start-foot');
   const fb = (icon, label, fn) => { const b = el('button', 'sf-b'); b.append(iconSvg(icon, 15), span('', label)); b.onclick = () => { vibrate(8); startClose(); fn(); }; foot.append(b); };
   if (Z.update) { const u = el('button', 'sf-b sf-upd'); u.append(iconSvg('download', 15), span('', `update app · ${Z.update.name}`)); u.onclick = () => { vibrate(10); startClose(); appUpdateNow(); }; foot.append(u); }
-  fb('sliders', 'settings', () => hideZones('settings'));
-  fb('layers', 'deck', () => hideZones('deck'));
-  fb('grid', 'live tiles', () => hideZones('tiles'));
-  fb('zap', 'macros', () => hideZones('macros'));
-  fb('switch', 'profiles', () => hideZones('profiles'));
+  fb('sliders', 'settings', () => setZone('settings'));
+  // the old button-grid screens: only with "classic deck" switched on in settings
+  if (LS.get('classicDeck', false)) {
+    fb('layers', 'deck', () => hideZones('deck'));
+    fb('grid', 'live tiles', () => hideZones('tiles'));
+    fb('zap', 'macros', () => hideZones('macros'));
+    fb('switch', 'profiles', () => hideZones('profiles'));
+  }
   if (native?.setOrientation) fb('phone', LS.get('zLand', true) ? 'rotate' : 'landscape', () => { LS.set('zLand', !LS.get('zLand', true)); lockOrientation(); });
   foot.append(span('sf-v', state.version ? 'v' + state.version : ''));
   main.append(foot);
   zApps(main, side); renderRail(); watch();
   setTimeout(() => { if (!matchMedia('(pointer: coarse)').matches) main.querySelector('.asearch')?.focus(); }, 50);
+}
+/** This app's own settings, in the same style as the other pages (opens from Start). */
+function zSettings(stage) {
+  const page = div('spage');
+  const card = (icon, title, cls = '') => { const c = div('qcard scard ' + cls); const h = div('qc-h'); h.append(iconSvg(icon, 18), span('qc-n', title)); c.append(h); page.append(c); return c; };
+  const row = (label, sub, right) => { const r = div('srow'); const t = div('srow-t'); t.append(span('', label)); if (sub) t.append(span('dim small', sub)); r.append(t); if (right) r.append(right); return r; };
+
+  // PCs: this one, others this phone knows, pair another
+  const pcs = card('monitor', 'pcs');
+  const cur = row(hostName().toUpperCase(), state.connected ? `● connected${state.latency != null ? ' · ' + state.latency + ' ms' : ''} · ${location.host}` : '○ reconnecting…', span('spill on', 'this pc'));
+  cur.querySelector('.dim').className = 'small ' + (state.connected ? 'c-green' : 'c-amber');
+  pcs.append(cur);
+  if (native) {
+    let others = [];
+    try { others = JSON.parse(native.recent()).filter((u) => new URL(u).host !== location.host); } catch { /* none */ }
+    for (const u of others) {
+      const b = el('button', 'fbtn', 'use'); b.onclick = () => { vibrate(8); native.connect(u); };
+      const r = row(new URL(u).hostname, '○ checking…', b); pcs.append(r);
+      const st = r.querySelector('.dim');
+      hello(new URL(u).host, 1500).then((j) => { r.querySelector('.srow-t span').textContent = j.host.toUpperCase(); st.className = 'small c-green'; st.textContent = '● online · ' + new URL(u).host; }).catch(() => { st.textContent = '○ offline · ' + new URL(u).host; });
+    }
+    const add = el('button', 'fbtn'); add.append(iconSvg('plus', 14), span('', 'pair another pc')); add.onclick = () => native.changePc();
+    pcs.append(add);
+  }
+
+  // this phone: on/off tiles like the quick page
+  const ph = card('phone', 'this phone');
+  const tiles = div('qtiles stiles');
+  const tile = (icon, label, sub, on, fn) => { const t = el('button', 'qt' + (on ? ' on' : '')); t.append(iconSvg(icon, 18), span('qt-l', label), span('qt-s dim', sub)); t.onclick = () => { vibrate(8); fn(); renderZone(); }; tiles.append(t); };
+  tile('zap', 'haptics', state.prefs.haptics ? 'on' : 'off', state.prefs.haptics, () => { setPref('haptics', !state.prefs.haptics); applyPrefs(); });
+  tile('sun', 'keep screen awake', state.prefs.wakeLock ? 'on' : 'off', state.prefs.wakeLock, () => { setPref('wakeLock', !state.prefs.wakeLock); state.prefs.wakeLock ? requestWakeLock() : releaseWakeLock(); });
+  if (native?.setOrientation) tile('phone', 'always landscape', LS.get('zLand', true) ? 'on' : 'turns with phone', LS.get('zLand', true), () => { LS.set('zLand', !LS.get('zLand', true)); lockOrientation(); });
+  tile('layers', 'classic deck', LS.get('classicDeck', false) ? 'shown in start' : 'hidden', LS.get('classicDeck', false), () => LS.set('classicDeck', !LS.get('classicDeck', false)));
+  ph.append(tiles);
+
+  // project on pc: the folder "open project" uses, and which terminal
+  const pr = card('code', 'project on pc');
+  const inp = el('input', 'sinput'); inp.placeholder = 'Y:\\code\\my-app'; inp.value = state.settings.projectDir || ''; inp.autocapitalize = 'off'; inp.spellcheck = false;
+  const saveProj = (patch) => { state.settings = { ...state.settings, ...patch }; if (send({ t: 'saveSettings', settings: patch })) toast('saved'); };
+  inp.onchange = () => saveProj({ projectDir: inp.value.trim() });
+  pr.append(row('folder', '', inp));
+  const seg = div('wseg sseg');
+  for (const [id, label] of [['auto', 'auto'], ['wt', 'windows terminal'], ['cmd', 'command prompt']]) {
+    const b = el('button', 'wsegb' + ((state.settings.terminal || 'auto') === id ? ' on' : ''), label);
+    b.onclick = () => { vibrate(6); saveProj({ terminal: id }); renderZone(); }; seg.append(b);
+  }
+  pr.append(row('terminal', '', seg));
+
+  // integrations + about + unpair
+  const more = card('star', 'more');
+  const obs = el('button', 'fbtn', 'open →'); obs.onclick = () => openObsTab();
+  more.append(row('obs studio', 'scenes, recording and streaming on the media page', obs));
+  if (Z.update) { const u = el('button', 'fbtn sf-upd'); u.append(iconSvg('download', 14), span('', 'update')); u.onclick = () => appUpdateNow(); more.append(row('app update ' + Z.update.name, 'ready on the pc', u)); }
+  more.append(row('version', `app ${native?.version?.() || '—'} · pc v${state.version || '?'}`, null));
+  const un = el('button', 'fbtn sdanger'); un.append(iconSvg('logout', 14), span('', 'unpair'));
+  un.onclick = () => appSheet('', (sh, close) => {
+    sh.classList.add('fconf'); sh.querySelector('.alabel')?.remove();
+    const ic = div('fconf-i'); ic.append(iconSvg('logout', 26));
+    sh.append(ic, div('fconf-t', 'Unpair this phone?'), div('fconf-m', 'It stops controlling ' + hostName().toUpperCase() + '. To use it again you pair with a new PIN.'));
+    const b = div('fconf-b'); const no = el('button', 'fconf-no', 'cancel'); no.onclick = close;
+    const yes = el('button', 'fconf-yes'); yes.append(iconSvg('logout', 15), span('', 'unpair')); yes.onclick = () => { vibrate(15); close(); unpair(); };
+    b.append(no, yes); sh.append(b);
+  });
+  more.append(row('unpair this phone', 'needs a new pin to come back', un));
+  stage.append(page);
 }
 function startClose() {
   const S = Z.startOpen; if (!S) return;
