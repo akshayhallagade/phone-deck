@@ -1146,6 +1146,7 @@ const exe = (a) => (/\.exe$/i.test(a) ? a : a + '.exe');
 let switchTimer = null;
 function onFocus(f) {
   state.focus = { app: f.app || '', title: f.title || '' };
+  if (typeof zAutoZone === 'function') zAutoZone(state.focus); // zones.js: open the page for this app
   if (!state.deck) return;
   if (state.view === 'profiles') renderProfiles();
   if (!state.focus.app) return;

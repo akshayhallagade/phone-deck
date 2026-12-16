@@ -126,7 +126,7 @@ function renderRail() {
   for (const z of shown) {
     const label = { code: 'VS code' }[z] || z; // what the rail shows; the page id stays the same
     const b = el('button', z === Z.zone ? 'on' : '', z === Z.zone ? `[${label}]` : label);
-    b.onclick = () => { vibrate(8); setZone(z); };
+    b.onclick = () => { vibrate(8); Z.manualAt = Date.now(); setZone(z); };
     rail.append(b);
   }
   const start = el('button', 'zstart' + (Z.startOpen ? ' on' : '') + (Z.update ? ' upd' : '')); start.append(iconSvg('grid', 22)); start.ariaLabel = 'apps';
@@ -2713,6 +2713,37 @@ function startOpen() {
   zApps(main, side); renderRail(); watch();
   setTimeout(() => { if (!matchMedia('(pointer: coarse)').matches) main.querySelector('.asearch')?.focus(); }, 50);
 }
+/** Follow the PC: when the app in front on the PC changes, open the page made for it.
+ *  A page picked by hand wins for 30 s; never while typing, a box is open or Start is open. */
+const AUTO_RULES = [
+  // [page, tab setter, test on (app, title)]
+  ['focus', () => LS.set('focusTab', 'meeting'), (a, t) => /^(teams|ms-teams|zoom|webex|skype)$/.test(a) || (/^(chrome|msedge|firefox|brave|opera)$/.test(a) && /^Meet - |Google Meet|meet\.google\.com|Zoom Meeting|Zoom Workplace|Microsoft Teams|Webex/i.test(t))],
+  ['media', () => { Z.spotify.mediaTab = 'lib'; LS.set('mediaTab', 'lib'); }, (a) => a === 'spotify'],
+  ['media', () => { Z.spotify.mediaTab = 'obs'; LS.set('mediaTab', 'obs'); }, (a) => a === 'obs64' || a === 'obs32'],
+  ['web', null, (a) => /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/.test(a)],
+  ['files', null, (a) => a === 'explorer'],
+  ['docker', null, (a) => /^docker desktop$|^docker$/.test(a)],
+  ['sys', null, (a) => /^(taskmgr|resmon|perfmon)$/.test(a)],
+  ['quick', () => LS.set('qTab', 'settings'), (a) => a === 'systemsettings'],
+];
+let autoTimer = null;
+function zAutoZone(f) {
+  if (!LS.get('followPc', true) || !zonesActive()) return;
+  const a = String(f.app || '').toLowerCase().replace(/\.exe$/, ''); const t = String(f.title || '');
+  const rule = AUTO_RULES.find(([, , test]) => test(a, t));
+  if (!rule) { if (!/^(searchhost|shellexperiencehost|startmenuexperiencehost|lockapp)$/.test(a)) Z.autoLast = null; return; } // other apps: stay where you are
+  const [zone, tab] = rule;
+  // the PC also reports title changes (a Meet tab in Chrome): act only when the right page changes
+  const k = zone + (tab ? String(tab) : ''); if (k === Z.autoLast) return; Z.autoLast = k;
+  if (!zonesShown().includes(zone)) return;
+  clearTimeout(autoTimer);
+  autoTimer = setTimeout(() => {
+    if (Date.now() - (Z.manualAt || 0) < 30000 || Z.typing || Z.startOpen || document.querySelector('.afold-bg, dialog[open]')) return;
+    tab?.();
+    if (Z.zone !== zone) setZone(zone); else renderZone();
+  }, 600);
+}
+
 /** This app's own settings, in the same style as the other pages (opens from Start). */
 function zSettings(stage) {
   const page = div('spage');
@@ -2744,6 +2775,7 @@ function zSettings(stage) {
   tile('zap', 'haptics', state.prefs.haptics ? 'on' : 'off', state.prefs.haptics, () => { setPref('haptics', !state.prefs.haptics); applyPrefs(); });
   tile('sun', 'keep screen awake', state.prefs.wakeLock ? 'on' : 'off', state.prefs.wakeLock, () => { setPref('wakeLock', !state.prefs.wakeLock); state.prefs.wakeLock ? requestWakeLock() : releaseWakeLock(); });
   if (native?.setOrientation) tile('phone', 'always landscape', LS.get('zLand', true) ? 'on' : 'turns with phone', LS.get('zLand', true), () => { LS.set('zLand', !LS.get('zLand', true)); lockOrientation(); });
+  tile('switch', 'follow the pc', LS.get('followPc', true) ? 'page follows the app in front' : 'off', LS.get('followPc', true), () => LS.set('followPc', !LS.get('followPc', true)));
   tile('layers', 'classic deck', LS.get('classicDeck', false) ? 'shown in start' : 'hidden', LS.get('classicDeck', false), () => LS.set('classicDeck', !LS.get('classicDeck', false)));
   ph.append(tiles);
 

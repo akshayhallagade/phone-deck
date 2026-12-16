@@ -382,7 +382,7 @@ function startFocusWatch() {
     busy = true;
     try {
       const f = await input.foreground();
-      if (f.app && f.app !== focus.app) {
+      if (f.app && (f.app !== focus.app || f.title !== focus.title)) { // the title too: a Meet tab in Chrome is a meeting
         Object.assign(focus, f);
         broadcast({ t: 'focus', app: f.app, title: f.title });
       }
