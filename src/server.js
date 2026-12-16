@@ -77,17 +77,70 @@ async function printPairing() {
   console.log(`  Pairing page on this PC: http://localhost:${PORT}/pair\n`);
 }
 
-// ---------------------------------------------------------------- tray icon
+// ---------------------------------------------------------------- problems
+// Things that keep failing, in plain words, for the tray (turns red) and the settings window.
+// Fed by the "[name] message" errors the helpers already print.
+const PROBLEM_TEXT = {
+  winhub: 'The Windows helper keeps failing: screens, windows and system info may not work.',
+  'winhub-quick': 'The quick-settings helper keeps failing: Wi-Fi/Bluetooth/hotspot status may be wrong.',
+  media: 'The media helper keeps failing: "now playing" may not update.',
+  'input-helper': 'The keyboard/mouse helper keeps failing: buttons that press keys may not work.',
+  'spotify-login': 'Spotify sign-in has expired. On the phone: media > spotify library > sign in again.',
+  crash: 'Phone Deck hit unexpected errors. Open the log in the settings window for details.',
+};
 let tray = null;
+const problems = new Map(); // key -> { text, count, first, last }
+const errLog = new Map();   // key -> times of recent errors
+function noteError(key) {
+  if (!PROBLEM_TEXT[key]) return;
+  const now = Date.now(); const t = (errLog.get(key) || []).filter((x) => now - x < 10 * 60000); t.push(now); errLog.set(key, t);
+  const need = key === 'spotify-login' ? 1 : 3; // one expired login is enough; helpers get a few tries
+  if (t.length < need) return;
+  const p = problems.get(key);
+  if (p) { p.count = t.length; p.last = now; return; }
+  problems.set(key, { text: PROBLEM_TEXT[key], count: t.length, first: now, last: now });
+  tray?.note('Phone Deck problem', PROBLEM_TEXT[key]);
+  trayUpdate();
+}
+const consoleError = console.error.bind(console);
+console.error = (...a) => {
+  consoleError(...a);
+  const first = String(a[0] ?? '');
+  const m = /^\[([\w-]+)\]/.exec(first);
+  if (m) noteError(m[1]);
+  else if (/uncaught|unhandled/.test(String(a[1] ?? ''))) noteError('crash');
+};
+// a problem clears itself after 30 quiet minutes
+setInterval(() => { for (const [k, p] of problems) if (Date.now() - p.last > 30 * 60000) { problems.delete(k); trayUpdate(); } }, 60000).unref();
+
+// ---------------------------------------------------------------- tray icon
 const offSince = new Map(); // phone id -> when it went away
 const online = () => [...wss.clients].filter((w) => w.authed);
 function trayUpdate() {
   if (!tray) return;
   const names = [...new Set(online().map((w) => store.listClients().find((c) => c.id === w.clientId)?.name).filter(Boolean))];
   const tailscale = lanAddresses().some((a) => /tailscale/i.test(a.name) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address));
-  if (names.length) tray.set('green', `Phone Deck · ${names.join(', ')} connected`);
+  if (problems.size) tray.set('red', `Phone Deck · problem: ${[...problems.values()][0].text}`);
+  else if (names.length) tray.set('green', `Phone Deck · ${names.join(', ')} connected`);
   else if (!tailscale) tray.set('red', 'Phone Deck · Tailscale is off: phone works only on home Wi-Fi');
   else tray.set('grey', 'Phone Deck · no phone connected');
+}
+
+// ---------------------------------------------------------------- phone app updates
+// Which app version is in dist\PhoneDeck.apk, read with the Android SDK's aapt2 (cached until the file changes).
+let apkInfo = { mtime: 0, v: null };
+function apkVersion() {
+  let st; try { st = fs.statSync(APK_PATH); } catch { return null; }
+  if (st.mtimeMs === apkInfo.mtime) return apkInfo.v;
+  apkInfo = { mtime: st.mtimeMs, v: null };
+  try {
+    const bt = path.join(process.env.ANDROID_HOME || path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk'), 'build-tools');
+    const ver = fs.readdirSync(bt).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).pop();
+    const out = require('child_process').execFileSync(path.join(bt, ver, 'aapt2.exe'), ['dump', 'badging', APK_PATH], { windowsHide: true, timeout: 15000 }).toString();
+    const m = /versionCode='(\d+)' versionName='([^']+)'/.exec(out);
+    if (m) apkInfo.v = { code: Number(m[1]), name: m[2], size: st.size };
+  } catch { /* no SDK on this PC: no update offers */ }
+  return apkInfo.v;
 }
 
 // ---------------------------------------------------------------- http
@@ -142,6 +195,8 @@ async function handleHttp(req, res) {
       return send(res, 200, { token, name: client.name });
     }
 
+    // --- the newest phone app this PC has (the app offers to update when it is newer)
+    if (p === '/api/app-version') return send(res, 200, apkVersion() || {});
     // --- discovery: lets the Android app find PCs on the Wi-Fi (no secrets here)
     if (p === '/api/hello') {
       res.setHeader('Access-Control-Allow-Origin', '*');
@@ -185,6 +240,8 @@ async function handleHttp(req, res) {
           apk: fs.existsSync(APK_PATH) ? { url: url + 'app.apk', qr: await svg(url + 'app.apk') } : null,
         });
       }
+      if (p === '/api/local/problems/clear' && req.method === 'POST') { problems.clear(); errLog.clear(); trayUpdate(); return send(res, 200, { ok: true }); }
+      if (p === '/api/local/second' && req.method === 'POST') { tray?.note('Phone Deck is already running', 'A second copy was started and closed itself. Click the tray icon for settings.'); return send(res, 200, { ok: true }); }
       if (p === '/settings') return serveFile(res, path.join(PUBLIC_DIR, 'settings.html'));
       if (p === '/api/local/status') {
         const st = store.getSettings();
@@ -193,6 +250,8 @@ async function handleHttp(req, res) {
           version: pkg.version, host: os.hostname(), uptime: process.uptime(), memMB: Math.round(process.memoryUsage().rss / 1048576),
           supervised: !!process.env.PD_SUPERVISED, port: PORT, tailscale: ts?.address || '', wifi: (lanAddresses().find((a) => !a.virtual) || {}).address || '',
           tailscaleOnly: !!st.tailscaleOnly, hiddenZones: st.hiddenZones || [],
+          pid: process.pid,
+          problems: [...problems].map(([key, p]) => ({ key, ...p })),
           phones: store.listClients().map(({ hash, ...c }) => ({ ...c, online: online().some((w) => w.clientId === c.id) })),
         });
       }
@@ -208,7 +267,7 @@ async function handleHttp(req, res) {
       }
       if (p === '/api/local/log') {
         let txt = ''; try { txt = fs.readFileSync(path.join(store.dataDir, 'agent.log'), 'utf8').slice(-60000); } catch { /* none */ }
-        const lines = txt.split(/\r?\n/).filter((l) => l.trim() && !/\bpin\b|token|secret|password/i.test(l)).slice(-150);
+        const lines = txt.split(/\r?\n/).filter((l) => l.trim() && !/\x1b\[/.test(l) && !/\bpin\b|token|secret|password/i.test(l)).slice(-150);
         return send(res, 200, { lines });
       }
       if (p === '/api/local/restart' && req.method === 'POST') {
@@ -266,6 +325,7 @@ function serveFile(res, file) {
 // ---------------------------------------------------------------- websocket
 const server = http.createServer(handleHttp);
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2_500_000 });
+wss.on('error', () => {}); // port problems are handled by server.on('error') below; without this ws re-throws them
 
 function broadcast(msg, except) {
   const data = JSON.stringify(msg);
@@ -442,9 +502,14 @@ setInterval(() => {
 }, 20_000).unref();
 
 // ---------------------------------------------------------------- start
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') console.error(`Port ${PORT} is already in use. Is Phone Deck already running?`);
-  else console.error(err);
+server.on('error', async (err) => {
+  if (err.code !== 'EADDRINUSE') { console.error(err); return process.exit(1); }
+  // Only one Phone Deck at a time: if the one on the port is ours, tell it (its tray shows a note) and leave quietly.
+  try {
+    const r = await fetch(`http://127.0.0.1:${PORT}/api/local/second`, { method: 'POST', signal: AbortSignal.timeout(3000) });
+    if (r.ok) { console.log('Phone Deck is already running (see the tray icon by the clock). This copy is closing.'); return process.exit(0); }
+  } catch { /* not ours */ }
+  console.error(`Port ${PORT} is used by another program. Close it, or set another "port" in settings.json.`);
   process.exit(1);
 });
 

@@ -129,7 +129,7 @@ function renderRail() {
     b.onclick = () => { vibrate(8); setZone(z); };
     rail.append(b);
   }
-  const start = el('button', 'zstart' + (Z.startOpen ? ' on' : '')); start.append(iconSvg('grid', 22)); start.ariaLabel = 'apps';
+  const start = el('button', 'zstart' + (Z.startOpen ? ' on' : '') + (Z.update ? ' upd' : '')); start.append(iconSvg('grid', 22)); start.ariaLabel = 'apps';
   start.onclick = () => { vibrate(8); Z.startOpen ? startClose() : startOpen(); };
   rail.append(start);
   // keep the open page in view, and fade the bottom edge while more pages hide below
@@ -2711,6 +2711,7 @@ function startOpen() {
   // bottom row, like Windows Start: this app's own settings and other views
   const foot = div('start-foot');
   const fb = (icon, label, fn) => { const b = el('button', 'sf-b'); b.append(iconSvg(icon, 15), span('', label)); b.onclick = () => { vibrate(8); startClose(); fn(); }; foot.append(b); };
+  if (Z.update) { const u = el('button', 'sf-b sf-upd'); u.append(iconSvg('download', 15), span('', `update app · ${Z.update.name}`)); u.onclick = () => { vibrate(10); startClose(); appUpdateNow(); }; foot.append(u); }
   fb('sliders', 'settings', () => hideZones('settings'));
   fb('layers', 'deck', () => hideZones('deck'));
   fb('grid', 'live tiles', () => hideZones('tiles'));
@@ -2859,6 +2860,21 @@ function dispCall(msg, cb) {
   dispWait.set(rid, cb);
   if (!send({ t: 'disp', rid, ...msg })) return setTimeout(() => fail('not connected'));
   setTimeout(() => fail('no answer from the pc'), /prune|project|rmi|desktop|dockerdo/.test(msg.op) ? 6 * 60000 : 45000);
+}
+/** A newer phone app on the PC (dist\\PhoneDeck.apk)? Then Start shows "update app". */
+function appUpdateCheck() {
+  const mine = native?.version?.(); if (!mine) return; // only inside the Android app
+  const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 4; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  fetch('/api/app-version', { cache: 'no-store' }).then((r) => r.json()).then((v) => {
+    Z.update = v.name && newer(v.name, mine) ? v : null;
+    renderRail();
+    if (Z.update && LS.get('updToast') !== v.name) { LS.set('updToast', v.name); toast(`app update ${v.name} ready · open Start to install`); }
+  }).catch(() => {});
+}
+window.onUpdate = (st) => toast(st === 'downloading' ? 'downloading the update…' : st === 'ready' ? 'tap Update on the next screen' : 'update: ' + st, !/^(downloading|ready)$/.test(st));
+function appUpdateNow() {
+  if (native?.installUpdate) native.installUpdate(location.origin + '/app.apk');
+  else location.assign('/app.apk'); // older app: plain download, then tap it in the notification bar
 }
 function dispFailAll(why) { for (const [rid, cb] of [...dispWait]) { dispWait.delete(rid); cb?.onErr?.(why); } }
 /** Small live pictures of each screen, only while the display page is open. */
@@ -3428,6 +3444,7 @@ onMessage = function (m) {
   _onMessage(m);
   if (m.t === 'init') {
     dispFailAll('reconnected'); // answers to requests sent on the old connection will never come
+    appUpdateCheck();
     if (Z.on && root.hidden && $('#appScreen').hidden === false) showZones();
     watch();
     if (zonesActive()) renderZone();

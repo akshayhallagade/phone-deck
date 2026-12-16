@@ -1015,3 +1015,6 @@ button.wrow:active { border-color: var(--green); }
 .sf-b { flex: none; display: flex; align-items: center; gap: 6px; background: none; border: 1px solid var(--line); border-radius: 8px; color: var(--dim); font: inherit; font-size: 11px; padding: 6px 9px; }
 .sf-b:first-child { color: var(--green); border-color: #4ADE8055; }
 .sf-v { margin-left: auto; flex: none; font-size: 10px; color: var(--dim); padding-right: 4px; }
+/* app update ready: a dot on Start, a green button in its bottom row */
+.zrail .zstart { position: sticky; } .zrail .zstart.upd::after { content: ''; position: absolute; top: 10px; right: 14px; width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
+.sf-b.sf-upd { color: #0B0E0C; background: var(--green); border-color: var(--green); font-weight: 700; }

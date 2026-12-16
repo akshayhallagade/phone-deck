@@ -915,6 +915,7 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
           const data = await spotifyOp(msg);
           reply({ t: 'spotify', op: msg.op, rid: msg.rid, ok: true, data });
         } catch (err) {
+          if (err.status === 401 || /invalid_grant|refresh token|revoked/i.test(err.message)) console.error('[spotify-login]', err.message); // shows as a problem on the PC
           reply({ t: 'spotify', op: msg.op, rid: msg.rid, ok: false, message: err.message });
         }
         return true;

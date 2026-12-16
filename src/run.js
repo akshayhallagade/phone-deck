@@ -5,7 +5,7 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const dir = path.join(process.env.APPDATA || path.join(require('os').homedir(), '.phone-deck'), 'PhoneDeck');
+const dir = process.env.PHONEDECK_DATA || path.join(process.env.APPDATA || path.join(require('os').homedir(), '.phone-deck'), 'PhoneDeck');
 fs.mkdirSync(dir, { recursive: true });
 const LOG = path.join(dir, 'agent.log');
 const MAX = 5 * 1024 * 1024;

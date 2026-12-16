@@ -32,6 +32,9 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 import android.net.ConnectivityManager;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
+import android.provider.Settings;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import java.net.DatagramPacket;
@@ -355,6 +358,40 @@ public class MainActivity extends Activity {
     /** Exposed to the page as window.PhoneDeck. */
     private class Bridge {
         @JavascriptInterface public boolean isApp() { return true; }
+
+        /** Update the app from the PC: download its PhoneDeck.apk, then open Android's installer (you tap Update). */
+        @JavascriptInterface
+        public void installUpdate(String url) {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                    Toast.makeText(MainActivity.this, "Allow Phone Deck to install updates, then go back and tap update again", Toast.LENGTH_LONG).show();
+                    startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                    return;
+                }
+                try {
+                    DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+                    DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url))
+                        .setTitle("Phone Deck update").setMimeType("application/vnd.android.package-archive")
+                        .setDestinationInExternalFilesDir(MainActivity.this, null, "update-" + System.currentTimeMillis() + ".apk");
+                    long id = dm.enqueue(r);
+                    BroadcastReceiver done = new BroadcastReceiver() {
+                        @Override public void onReceive(Context c, Intent i) {
+                            if (i.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1) != id) return;
+                            try { unregisterReceiver(this); } catch (Exception ignored) { }
+                            Uri apk = dm.getUriForDownloadedFile(id);
+                            if (apk == null) { callJs("onUpdate", "download failed"); return; }
+                            Intent in = new Intent(Intent.ACTION_VIEW).setDataAndType(apk, "application/vnd.android.package-archive")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(in);
+                            callJs("onUpdate", "ready");
+                        }
+                    };
+                    IntentFilter f = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+                    if (Build.VERSION.SDK_INT >= 33) registerReceiver(done, f, Context.RECEIVER_EXPORTED); else registerReceiver(done, f);
+                    callJs("onUpdate", "downloading");
+                } catch (Exception e) { callJs("onUpdate", "error: " + e.getMessage()); }
+            });
+        }
 
         /** The PC tells the phone its network card address once logged in, so the phone can wake it later. */
         @JavascriptInterface

@@ -83,4 +83,4 @@ function createDocker({ runInTerminal }) {
   return { op };
 }
 
-module.exports = { createDocker };
+module.exports = { createDocker, safeId };

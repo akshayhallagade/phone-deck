@@ -13,24 +13,21 @@ const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'phonedeck-'));
 let proc; let pin;
 
 test.before(async () => {
-  proc = spawn(process.execPath, [path.join(__dirname, '..', 'src', 'server.js'), '--no-open'],
+  proc = spawn(process.execPath, [path.join(__dirname, '..', 'src', 'server.js'), '--no-open', '--no-tray'],
     { env: { ...process.env, PORT, PHONEDECK_DATA: dataDir } });
-  pin = await new Promise((resolve, reject) => {
-    let buf = '';
-    proc.stdout.on('data', (d) => {
-      buf += d;
-      const m = buf.match(/PIN on your phone:\s+(\d{3}) (\d{3})/);
-      if (m) resolve(m[1] + m[2]);
-    });
-    proc.on('exit', () => reject(new Error('server exited: ' + buf)));
-  });
+  // the PIN is never printed to a log any more: read it from the PC-only pairing info, like the pairing page does
+  let buf = ''; proc.stdout.on('data', (d) => { buf += d; }); proc.stderr.on('data', (d) => { buf += d; });
+  for (let i = 0; i < 60 && !pin; i++) {
+    if (proc.exitCode !== null) throw new Error('server exited: ' + buf);
+    try { pin = (await (await fetch(`http://127.0.0.1:${PORT}/api/local/info`)).json()).pin; } catch { await new Promise((r) => setTimeout(r, 250)); }
+  }
 });
 test.after(async () => {
   // Windows won't delete the folder until the server has really exited.
   if (proc.exitCode === null && proc.signalCode === null) {
     await new Promise((resolve) => { proc.once('exit', resolve); proc.kill(); });
   }
-  fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  try { fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* a helper may still hold it for a moment: it's only a temp folder */ }
 });
 
 const url = (p) => `http://127.0.0.1:${PORT}${p}`;

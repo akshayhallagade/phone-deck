@@ -40,6 +40,12 @@
 <main>
   <h1>Phone Deck <small id="ver"></small><span class="sp"></span><span class="saved" id="saved">saved ✓</span><a class="btn" href="/pair">Pair a phone</a><button id="restart">Restart</button></h1>
 
+  <section class="wide" id="probBox" hidden style="border-color:#F8717166">
+    <h2 style="color:#F87171">Problems <button id="probClear" style="float:right;padding:2px 10px">clear</button></h2>
+    <div id="probs"></div>
+    <p class="note">These clear by themselves after 30 quiet minutes. Restart often fixes a helper that keeps failing.</p>
+  </section>
+
   <section>
     <h2>Status</h2>
     <div class="row"><span class="k">Phones</span><span class="grow" id="online"></span></div>
@@ -84,6 +90,9 @@
   async function load() {
     S = await (await fetch('/api/local/status')).json();
     $('ver').textContent = 'v' + S.version + ' · ' + S.host;
+    $('probBox').hidden = !S.problems.length;
+    $('probs').innerHTML = '';
+    for (const p of S.problems) { const d = document.createElement('div'); d.className = 'row'; d.textContent = '⚠ ' + p.text + ' (' + p.count + '× in 10 min)'; $('probs').append(d); }
     const on = S.phones.filter((p) => p.online);
     $('online').innerHTML = on.length ? '<span class="on">● ' + on.map((p) => p.name).join(', ') + ' connected</span>' : '<span class="off">no phone connected</span>';
     $('uptime').textContent = ago(S.uptime);
@@ -132,6 +141,7 @@
     document.body.style.opacity = .5; setTimeout(() => location.reload(), 6000);
   };
   $('reload').onclick = loadLog;
+  $('probClear').onclick = async () => { await fetch('/api/local/problems/clear', { method: 'POST' }); load(); };
   load(); loadLog(); setInterval(load, 5000);
 </script>
 </body>
