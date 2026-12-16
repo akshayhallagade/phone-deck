@@ -36,10 +36,19 @@ sh.Run "node src\run.js --no-open", 0, False
 if ((Test-Path $startup) -and (((Get-Content $startup -Raw) -replace "`r").Trim() -eq ($vbs -replace "`r").Trim())) { Info 'already set up' }
 else { Would "write $startup"; if (-not $Check) { New-Item -ItemType Directory -Force "$env:APPDATA\PhoneDeck" | Out-Null; Set-Content -Path $startup -Value $vbs -Encoding ASCII } }
 
-Step '"Pair a phone" shortcut on the desktop'
-$lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Pair a phone (Phone Deck).url'
-if (Test-Path $lnk) { Info 'already there' }
-else { Would "create $lnk"; if (-not $Check) { Set-Content -Path $lnk -Value "[InternetShortcut]`r`nURL=http://localhost:8765/pair`r`n" -Encoding ASCII } }
+Step 'Phone Deck app: Start menu and desktop shortcuts'
+$exe = Join-Path $here 'desktop\publish\Phone Deck.exe'
+if (-not (Test-Path $exe) -and (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+  Would 'build the Phone Deck app (desktop folder)'
+  if (-not $Check) { dotnet publish (Join-Path $here 'desktop') -c Release -r win-x64 --self-contained false -o (Split-Path $exe) | Out-Null }
+}
+if (Test-Path $exe) {
+  foreach ($dir in [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop')) {
+    $lnk = Join-Path $dir 'Phone Deck.lnk'
+    if (Test-Path $lnk) { Info "already there: $lnk" }
+    else { Would "create $lnk"; if (-not $Check) { $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); $sc.TargetPath = $exe; $sc.WorkingDirectory = Split-Path $exe; $sc.Description = 'Phone Deck settings'; $sc.Save() } }
+  }
+} else { Info 'the app is not built (needs the .NET SDK): settings open in Edge instead' }
 
 Step 'Firewall (lets the phone reach this PC on private networks)'
 $rule = Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue | Where-Object { $_.Program -ieq $node } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Enabled -eq 'True' -and $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' }

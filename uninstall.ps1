@@ -20,7 +20,13 @@ Step 'Start at sign-in'
 $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Phone Deck.vbs'
 if (Test-Path $startup) { Would "delete $startup"; if (-not $Check) { Remove-Item $startup } } else { Info 'not set up' }
 
-Step '"Pair a phone" desktop shortcut'
+Step 'Start menu and desktop shortcuts'
+foreach ($l in (Join-Path ([Environment]::GetFolderPath('Programs')) 'Phone Deck.lnk'), (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Phone Deck.lnk')) {
+  if (Test-Path $l) { Would "delete $l"; if (-not $Check) { Remove-Item $l } }
+}
+Get-Process 'Phone Deck' -ErrorAction SilentlyContinue | ForEach-Object { if (-not $Check) { $_.CloseMainWindow() | Out-Null } }
+
+Step 'old "Pair a phone" desktop shortcut'
 $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Pair a phone (Phone Deck).url'
 if (Test-Path $lnk) { Would "delete $lnk"; if (-not $Check) { Remove-Item $lnk } } else { Info 'not there' }
 

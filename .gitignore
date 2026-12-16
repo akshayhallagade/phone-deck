@@ -11,3 +11,6 @@ shots/
 *.jks
 *.keystore
 .claude/
+desktop/bin/
+desktop/obj/
+desktop/publish/

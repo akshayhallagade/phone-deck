@@ -80,6 +80,12 @@ async function printPairing() {
 // Settings and pairing open as their own app window (Edge "app mode": no tabs, no address bar), like a normal program.
 // If Edge isn't there, they open in the default browser as before.
 function appWindow(url) {
+  // the Phone Deck desktop app (desktop\\publish), if it's built: one window, own icon
+  const exe = path.join(__dirname, '..', 'desktop', 'publish', 'Phone Deck.exe');
+  if (fs.existsSync(exe)) {
+    require('child_process').spawn(exe, url.endsWith('/pair') ? ['pair'] : [], { detached: true, stdio: 'ignore' }).unref();
+    return;
+  }
   const pf = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles];
   const edge = pf.map((d) => d && path.join(d, 'Microsoft', 'Edge', 'Application', 'msedge.exe')).find((f) => f && fs.existsSync(f));
   if (!edge) return openTarget(url).catch(() => {});

@@ -1,0 +1,101 @@
+// Phone Deck for Windows: the PC settings (and pairing) in a window of their own.
+// The screens themselves are the pages Phone Deck already serves to this PC (http://localhost:8765/settings);
+// this program is the window around them: own icon, taskbar button, dark title bar, one window at a time.
+//   "Phone Deck.exe"         opens settings
+//   "Phone Deck.exe" pair    opens "Pair a phone"
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Microsoft.Web.WebView2.WinForms;
+
+static class Program
+{
+    const int Port = 8765;
+    static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PhoneDeck");
+
+    [STAThread]
+    static void Main(string[] args)
+    {
+        string page = args.Length > 0 && args[0].Trim('/').ToLowerInvariant() == "pair" ? "pair" : "settings";
+        // one window at a time: a second start tells the first one which page to show, then leaves
+        using var mine = new Mutex(true, "PhoneDeck.Desktop", out bool first);
+        if (!first) { File.WriteAllText(Path.Combine(Data, "desktop-open.txt"), page); return; }
+
+        ApplicationConfiguration.Initialize();
+        Application.Run(new DeckWindow(page));
+    }
+
+    class DeckWindow : Form
+    {
+        readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(11, 15, 23) };
+        readonly FileSystemWatcher ask;
+        string page;
+        bool startedAgent;
+
+        public DeckWindow(string page)
+        {
+            this.page = page;
+            Text = "Phone Deck";
+            Icon = new Icon(typeof(Program).Assembly.GetManifestResourceStream("PhoneDeck.app.ico")!);
+            BackColor = Color.FromArgb(11, 15, 23);
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(1040, 820);
+            MinimumSize = new Size(560, 520);
+            Controls.Add(web);
+
+            Directory.CreateDirectory(Data);
+            ask = new FileSystemWatcher(Data, "desktop-open.txt") { EnableRaisingEvents = true };
+            ask.Changed += (_, _) => BeginInvoke(() =>
+            {
+                try { this.page = File.ReadAllText(Path.Combine(Data, "desktop-open.txt")).Trim(); } catch { return; }
+                Go();
+                if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+                Activate();
+            });
+            Load += async (_, _) =>
+            {
+                var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, Path.Combine(Data, "desktop-webview"));
+                await web.EnsureCoreWebView2Async(env);
+                var s = web.CoreWebView2.Settings;
+                s.AreDevToolsEnabled = false; s.IsStatusBarEnabled = false; s.AreBrowserAcceleratorKeysEnabled = false; s.IsZoomControlEnabled = false;
+                web.CoreWebView2.DocumentTitleChanged += (_, _) => Text = web.CoreWebView2.DocumentTitle;
+                // links to anywhere else (Tailscale, Spotify ...) open in the normal browser
+                web.CoreWebView2.NewWindowRequested += (_, e) => { e.Handled = true; Open(e.Uri); };
+                web.CoreWebView2.NavigationStarting += (_, e) => { if (!IsOurs(e.Uri)) { e.Cancel = true; Open(e.Uri); } };
+                web.CoreWebView2.NavigationCompleted += async (_, e) =>
+                {
+                    if (e.IsSuccess) return;
+                    // Phone Deck isn't running: start it once, then keep trying
+                    web.NavigateToString(Waiting);
+                    if (!startedAgent) { startedAgent = true; StartAgent(); }
+                    await Task.Delay(2500);
+                    Go();
+                };
+                Go();
+            };
+        }
+
+        void Go() => web.CoreWebView2?.Navigate($"http://localhost:{Port}/{page}");
+        static bool IsOurs(string u) => u.StartsWith($"http://localhost:{Port}/") || u.StartsWith($"http://127.0.0.1:{Port}/") || u.StartsWith("data:") || u == "about:blank";
+        static void Open(string u) { try { Process.Start(new ProcessStartInfo(u) { UseShellExecute = true }); } catch { } }
+        static void StartAgent()
+        {
+            var vbs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Phone Deck.vbs");
+            if (File.Exists(vbs)) Open(vbs);
+        }
+
+        // dark title bar, to match the page
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4);
+            int caption = 0x00170F0B; DwmSetWindowAttribute(Handle, 35, ref caption, 4); // title bar colour (Windows 11)
+        }
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+        const string Waiting = """
+<!doctype html><meta charset=utf-8><body style="margin:0;height:100vh;display:grid;place-items:center;background:#0b0f17;color:#9CA3AF;font:15px 'Segoe UI',sans-serif">
+<div style="text-align:center"><div style="width:26px;height:26px;margin:0 auto 18px;border:3px solid #1f2a24;border-top-color:#3b82f6;border-radius:50%;animation:s 1s linear infinite"></div>
+Starting Phone Deck…</div><style>@keyframes s{to{transform:rotate(360deg)}}</style>
+""";
+    }
+}
