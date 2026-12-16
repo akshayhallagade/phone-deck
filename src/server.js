@@ -77,6 +77,15 @@ async function printPairing() {
   console.log(`  Pairing page on this PC: http://localhost:${PORT}/pair\n`);
 }
 
+// Settings and pairing open as their own app window (Edge "app mode": no tabs, no address bar), like a normal program.
+// If Edge isn't there, they open in the default browser as before.
+function appWindow(url) {
+  const pf = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles];
+  const edge = pf.map((d) => d && path.join(d, 'Microsoft', 'Edge', 'Application', 'msedge.exe')).find((f) => f && fs.existsSync(f));
+  if (!edge) return openTarget(url).catch(() => {});
+  require('child_process').spawn(edge, [`--app=${url}`, '--window-size=980,860'], { detached: true, stdio: 'ignore' }).unref();
+}
+
 // ---------------------------------------------------------------- problems
 // Things that keep failing, in plain words, for the tray (turns red) and the settings window.
 // Fed by the "[name] message" errors the helpers already print.
@@ -520,8 +529,8 @@ server.listen(PORT, '0.0.0.0', async () => {
   if (IS_WIN) input.start().catch((e) => console.error('Keyboard helper failed to start:', e.message));
   if (!args.has('--no-tray')) {
     tray = createTray({
-      onPair: () => openTarget(`http://localhost:${PORT}/pair`).catch(() => {}),
-      onSettings: () => openTarget(`http://localhost:${PORT}/settings`).catch(() => {}),
+      onPair: () => appWindow(`http://localhost:${PORT}/pair`),
+      onSettings: () => appWindow(`http://localhost:${PORT}/settings`),
       onLog: () => { const f = path.join(store.dataDir, 'agent.log'); require('child_process').spawn('notepad.exe', [f], { detached: true, stdio: 'ignore' }).unref(); },
       onRestart: () => {
         if (process.env.PD_SUPERVISED) { tray.stop(); return process.exit(75); } // src/run.js starts it again
@@ -535,7 +544,7 @@ server.listen(PORT, '0.0.0.0', async () => {
     trayUpdate(); setInterval(trayUpdate, 30000); // Tailscale switched on/off
   }
   if (!args.has('--no-open') && store.listClients().length === 0) {
-    openTarget(`http://localhost:${PORT}/pair`).catch(() => {});
+    appWindow(`http://localhost:${PORT}/pair`);
   }
 });
 
