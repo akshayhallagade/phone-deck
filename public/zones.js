@@ -423,7 +423,7 @@ function zWeb(stage, ctx) {
   webRefresh();
   const W = Z.web || (Z.web = { seg: LS.get('webSeg', 'tabs'), path: [] });
   const list = Z.webBrowsers || [];
-  const B = list.find((b) => b.id === LS.get('webB', '')) || list.find((b) => b.on) || list[0];
+  const B = list.find((b) => b.id === LS.get('webB', '') && b.on) || list.find((b) => b.on) || list[0];
   const prof = B && (B.profiles.find((p) => p.dir === LS.get('webP:' + B.id, '')) || B.profiles[0]);
   const P = prof?.dir;
   const key = (k, text) => { vibrate(8); dispCall({ op: 'webkey', key: k, text }, () => setTimeout(webTabNow, 500)); };
@@ -469,7 +469,7 @@ function zWeb(stage, ctx) {
   sbtn.onclick = () => { vibrate(6); Z.webAddrOpen = !Z.webAddrOpen; Z.webAddrFocus = Z.webAddrOpen; if (!Z.webAddrOpen) Z.typing = false; renderZone(); };
   strip.append(sbtn);
   if (!Z.webBrowsers) for (let i = 0; i < 3; i++) { const s = div('chip skel wbskel'); strip.append(s); }
-  for (const b of list) {
+  for (const b of list.filter((x) => x.on)) { // only browsers open on the pc (closed ones show only when none is open)
     const c = el('button', 'chip wb' + (b === B ? ' on' : '') + (b.on ? ' live' : ''));
     c.append(span('wdot')); if (b.icon) { const im = el('img', 'wbicon'); im.src = b.icon; im.alt = ''; c.append(im); } c.append(span('', b.name));
     c.onclick = () => {
@@ -1039,7 +1039,7 @@ function webRefresh() {
   every('tab', 3000, { op: 'webtab' }, (d) => { const c = !same(d, Z.webTab); Z.webTab = d; webDraw(c); });
   if (!Z.webSites) every('sites', 60000, { op: 'websites' }, (d) => { Z.webSites = d; webDraw(true); });
   const list = Z.webBrowsers; if (!list) return;
-  const B = list.find((b) => b.id === LS.get('webB', '')) || list.find((b) => b.on) || list[0]; if (!B) return;
+  const B = list.find((b) => b.id === LS.get('webB', '') && b.on) || list.find((b) => b.on) || list[0]; if (!B) return;
   const P = LS.get('webP:' + B.id, '') || B.profiles[0]?.dir;
   const D = Z.webData || (Z.webData = {}); const sel = B.id + '|' + P;
   const put = (k) => (d) => { if (sel !== (Z.webSel || sel)) return; const c = !same(d, D[k]); D[k] = d; webDraw(c); };
