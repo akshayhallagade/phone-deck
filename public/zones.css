@@ -1023,3 +1023,6 @@ button.wrow:active { border-color: var(--green); }
 .zrail .zstart { flex: 0 0 60px; margin: 4px 6px; padding: 0; border: 1px solid #67E8F955; border-radius: 10px; background: #67E8F90d; }
 .zrail .zstart svg { padding: 0; border: 0; background: none; }
 .zrail .zstart.on { border-color: var(--green); background: #4ADE801a; }
+/* start button (B): a sharp square tile filling the whole corner, edge to edge */
+.zrail .zstart { flex: 0 0 64px; margin: 0; border-radius: 0; border: 1px solid #67E8F977; background: #67E8F914; }
+.zrail .zstart.on { border-color: var(--green); background: #4ADE8022; }
