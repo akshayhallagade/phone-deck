@@ -81,8 +81,9 @@ async function printPairing() {
 // If Edge isn't there, they open in the default browser as before.
 function appWindow(url) {
   // the Phone Deck desktop app (desktop\\publish), if it's built: one window, own icon
-  const exe = path.join(__dirname, '..', 'desktop', 'publish', 'Phone Deck.exe');
-  if (fs.existsSync(exe)) {
+  // project folder: desktop\publish; installed copy: next to the app folder
+  const exe = [path.join(__dirname, '..', 'desktop', 'publish', 'Phone Deck.exe'), path.join(__dirname, '..', '..', 'Phone Deck.exe')].find((f) => fs.existsSync(f));
+  if (exe) {
     require('child_process').spawn(exe, url.endsWith('/pair') ? ['pair'] : [], { detached: true, stdio: 'ignore' }).unref();
     return;
   }
@@ -148,6 +149,8 @@ function apkVersion() {
   let st; try { st = fs.statSync(APK_PATH); } catch { return null; }
   if (st.mtimeMs === apkInfo.mtime) return apkInfo.v;
   apkInfo = { mtime: st.mtimeMs, v: null };
+  // the installer ships PhoneDeck.apk.json with the version (no Android SDK on most PCs)
+  try { const j = JSON.parse(fs.readFileSync(APK_PATH + '.json', 'utf8')); if (j.code) return (apkInfo.v = { code: j.code, name: j.name, size: st.size }); } catch { /* not there */ }
   try {
     const bt = path.join(process.env.ANDROID_HOME || path.join(process.env.LOCALAPPDATA || '', 'Android', 'Sdk'), 'build-tools');
     const ver = fs.readdirSync(bt).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).pop();

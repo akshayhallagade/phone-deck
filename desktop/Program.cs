@@ -3,7 +3,13 @@
 // this program is the window around them: own icon, taskbar button, dark title bar, one window at a time.
 //   "Phone Deck.exe"         opens settings
 //   "Phone Deck.exe" pair    opens "Pair a phone"
+using System;
 using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
 using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -20,14 +26,17 @@ static class Program
         using var mine = new Mutex(true, "PhoneDeck.Desktop", out bool first);
         if (!first) { File.WriteAllText(Path.Combine(Data, "desktop-open.txt"), page); return; }
 
-        ApplicationConfiguration.Initialize();
+        Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
+        SetProcessDPIAware();
         Application.Run(new DeckWindow(page));
     }
 
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
     class DeckWindow : Form
     {
-        readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(11, 15, 23) };
-        readonly FileSystemWatcher ask;
+        readonly WebView2 web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(11, 15, 23) };
+        readonly System.Windows.Forms.Timer ask;
         string page;
         bool startedAgent;
 
@@ -35,7 +44,7 @@ static class Program
         {
             this.page = page;
             Text = "Phone Deck";
-            Icon = new Icon(typeof(Program).Assembly.GetManifestResourceStream("PhoneDeck.app.ico")!);
+            Icon = new Icon(typeof(Program).Assembly.GetManifestResourceStream("PhoneDeck.app.ico"));
             BackColor = Color.FromArgb(11, 15, 23);
             StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(1040, 820);
@@ -43,18 +52,32 @@ static class Program
             Controls.Add(web);
 
             Directory.CreateDirectory(Data);
-            ask = new FileSystemWatcher(Data, "desktop-open.txt") { EnableRaisingEvents = true };
-            ask.Changed += (_, _) => BeginInvoke(() =>
+            // a second start writes the page it wants into desktop-open.txt: check for that twice a second
+            var askFile = Path.Combine(Data, "desktop-open.txt");
+            var seen = File.Exists(askFile) ? File.GetLastWriteTimeUtc(askFile) : DateTime.MinValue;
+            ask = new System.Windows.Forms.Timer { Interval = 500 };
+            ask.Tick += (_, _) =>
             {
-                try { this.page = File.ReadAllText(Path.Combine(Data, "desktop-open.txt")).Trim(); } catch { return; }
+                if (!File.Exists(askFile) || File.GetLastWriteTimeUtc(askFile) == seen) return;
+                seen = File.GetLastWriteTimeUtc(askFile);
+                try { this.page = File.ReadAllText(askFile).Trim(); } catch { return; }
                 Go();
                 if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
                 Activate();
-            });
+            };
+            ask.Start();
             Load += async (_, _) =>
             {
-                var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, Path.Combine(Data, "desktop-webview"));
-                await web.EnsureCoreWebView2Async(env);
+                try
+                {
+                    var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, Path.Combine(Data, "desktop-webview"));
+                    await web.EnsureCoreWebView2Async(env);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Phone Deck couldn't open its window:\n" + ex.Message + "\n\nInstalling the Microsoft Edge WebView2 Runtime fixes this.", "Phone Deck", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    Close(); return;
+                }
                 var s = web.CoreWebView2.Settings;
                 s.AreDevToolsEnabled = false; s.IsStatusBarEnabled = false; s.AreBrowserAcceleratorKeysEnabled = false; s.IsZoomControlEnabled = false;
                 web.CoreWebView2.DocumentTitleChanged += (_, _) => Text = web.CoreWebView2.DocumentTitle;
