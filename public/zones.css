@@ -1019,3 +1019,7 @@ button.wrow:active { border-color: var(--green); }
 .zrail .zstart { border-top: 0; border-left: 0; padding: 6px 8px; }
 .zrail .zstart svg { box-sizing: content-box; padding: 8px; border: 1px solid #67E8F955; border-radius: 10px; background: #67E8F90d; }
 .zrail .zstart.on { background: var(--bg); } .zrail .zstart.on svg { border-color: var(--green); background: #4ADE801a; }
+/* start button: the whole corner cell is the framed button (not just the icon) */
+.zrail .zstart { flex: 0 0 60px; margin: 4px 6px; padding: 0; border: 1px solid #67E8F955; border-radius: 10px; background: #67E8F90d; }
+.zrail .zstart svg { padding: 0; border: 0; background: none; }
+.zrail .zstart.on { border-color: var(--green); background: #4ADE801a; }
