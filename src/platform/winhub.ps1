@@ -396,6 +396,19 @@ public static class PdHub {
   [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   public static long Fg() { return GetForegroundWindow().ToInt64(); }
+  /** The process id of the window in front. */
+  public static uint FgPid() { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return pid; }
+  /** Titles of every visible top-level window, owned ones too (share bars, "is sharing your screen" strips). */
+  public static string AllTitles() {
+    StringBuilder b = new StringBuilder("[");
+    EnumWindows(delegate (IntPtr h, IntPtr p) {
+      if (!IsWindowVisible(h)) return true;
+      StringBuilder t = new StringBuilder(256); GetWindowText(h, t, 256); if (t.Length == 0) return true;
+      if (b.Length > 1) b.Append(','); b.Append("{\"hwnd\":").Append(h.ToInt64()).Append(",\"title\":").Append(PdJson.S(t.ToString())).Append('}');
+      return true;
+    }, IntPtr.Zero);
+    return b.Append(']').ToString();
+  }
   [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
@@ -861,6 +874,11 @@ while ($true) {
       # the folder shown in the File Explorer window in front ("" when it isn't a normal folder)
       'expath'   { $fg = [PdHub]::Fg(); $w = @((New-Object -ComObject Shell.Application).Windows()) | Where-Object { try { $_.HWND -eq $fg } catch { $false } } | Select-Object -First 1
                    $p = ''; try { $p = [string]$w.Document.Folder.Self.Path } catch { }; if ($p -notmatch '^[A-Za-z]:\\|^\\\\') { $p = '' }; ConvertTo-Json -Compress $p }
+      'titles'   { [PdHub]::AllTitles() }
+      # the .exe path of the app in front (games live under steamapps, Epic Games, XboxGames...)
+      'fgpath'   { $p = ''; try { $p = (Get-Process -Id ([PdHub]::FgPid())).Path } catch { }; ConvertTo-Json -Compress ([string]$p) }
+      # long jobs running on the pc: package installs and docker builds (by their command line)
+      'jobs'     { $l = @(Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='docker.exe' OR Name='docker-compose.exe' OR Name='pnpm.exe' OR Name='yarn.exe' OR Name='bun.exe'" | Where-Object { $_.CommandLine -match '(npm-cli\.js"?|pnpm|yarn|bun)\s+(install|ci|i|add)(\s|$)|\sbuild(\s|$)|compose.*\s(build|up\s.*--build)' } | ForEach-Object { @{ pid = $_.ProcessId; cmd = ([string]$_.CommandLine).Substring(0, [Math]::Min(300, ([string]$_.CommandLine).Length)); start = ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } }); ConvertTo-Json -Compress -InputObject $l }
       'minall'   { (New-Object -ComObject Shell.Application).MinimizeAll(); '"ok"' }
       'swap'     { [PdHub]::Swap($a[0], $a[1]); '"ok"' }
       'live'     { Get-Live ([int]$a[0]) ([int]$a[1]) ([int]$a[2]) ([int]$a[3]) }

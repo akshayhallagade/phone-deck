@@ -613,6 +613,22 @@ function zWeb(stage, ctx) {
   pane.addEventListener('touchstart', () => { Z.webTouch = true; }, { passive: true });
   pane.addEventListener('touchend', () => { setTimeout(() => { Z.webTouch = false; }, 600); }, { passive: true });
   if (Z.webAddrOpen) stage.append(bar);
+  // A video site in front on the pc: a big remote instead of the tab cards ("tabs" goes back)
+  if (B?.on && Z.webRemote) {
+    const yt = /YouTube/i.test(Z.webTab?.title || state.focus?.title || '');
+    const box = div('vremote');
+    box.append(div('vr-t', (state.focus?.title || 'video').replace(/ - (Google Chrome|Microsoft​? Edge|Brave|Mozilla Firefox|Opera).*$/i, '')));
+    const big = div('vr-main');
+    const kb = (icon, label, k, cls = '') => { const b = el('button', 'vr-b ' + cls); b.append(iconSvg(icon, cls ? 30 : 20), span('', label)); b.onclick = () => key(k); return b; };
+    big.append(kb('prev', '10 s', yt ? 'j' : 'left'), kb('play', 'play / pause', yt ? 'k' : 'space', 'vr-pp'), kb('next', '10 s', yt ? 'l' : 'right'));
+    const row = div('vr-row');
+    row.append(kb('volume', 'quieter', 'down'), kb('volume', 'louder', 'up'), kb('x', 'mute', 'm'), kb('box', 'full screen', 'f'));
+    if (yt) row.append(kb('next', 'next video', 'shift+n'));
+    const back = el('button', 'chip', 'show tabs'); back.onclick = () => { vibrate(6); Z.webRemote = false; renderZone(); };
+    box.append(big, row, back); stage.append(strip, box);
+    webSitesPanel(ctx, B, P);
+    return;
+  }
   // The picked browser isn't open on the pc: one big button in the middle to open it (the strip above still lists every browser)
   if (B && !B.on) {
     const box = div('wnone'); box.append(div('dim small', `${B.name} isn't open on the pc`));
@@ -2715,12 +2731,15 @@ function startOpen() {
 }
 /** Follow the PC: when the app in front on the PC changes, open the page made for it.
  *  A page picked by hand wins for 30 s; never while typing, a box is open or Start is open. */
+const VIDEO_SITE = /YouTube|Netflix|Prime Video|Hotstar|JioCinema|Disney\+|Twitch|Vimeo|SonyLIV|Zee5/i;
 const AUTO_RULES = [
   // [page, tab setter, test on (app, title)]
   ['focus', () => LS.set('focusTab', 'meeting'), (a, t) => /^(teams|ms-teams|zoom|webex|skype)$/.test(a) || (/^(chrome|msedge|firefox|brave|opera)$/.test(a) && /^Meet - |Google Meet|meet\.google\.com|Zoom Meeting|Zoom Workplace|Microsoft Teams|Webex/i.test(t))],
   ['media', () => { const t = Z.spotify.now?.playing ? 'now' : 'lib'; Z.spotify.mediaTab = t; LS.set('mediaTab', t); }, (a) => a === 'spotify'], // playing: now playing, else the library
   ['media', () => { Z.spotify.mediaTab = 'obs'; LS.set('mediaTab', 'obs'); }, (a) => a === 'obs64' || a === 'obs32'],
-  ['web', null, (a) => /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/.test(a)],
+  ['web', () => { Z.webRemote = true; }, (a, t) => /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/.test(a) && VIDEO_SITE.test(t)], // a video playing: the remote
+  ['web', () => { Z.webRemote = false; }, (a) => /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/.test(a)],
+  ['display', () => gameStart(), (a, t, f) => !!f.game],
   ['dev', null, (a) => /^(code|code - insiders|cursor)$/.test(a)],
   ['files', null, (a) => a === 'explorer'],
   ['docker', null, (a) => /^docker desktop$|^docker$/.test(a)],
@@ -2736,7 +2755,8 @@ function zAutoZone(f) {
   if (a === 'startmenuexperiencehost' || a === 'searchhost') { if (!Z.startOpen && !Z.typing && !document.querySelector('.afold-bg, dialog[open]')) { startOpen(); Z.startAuto = true; } return; }
   if (Z.startAuto) { Z.startAuto = false; if (Z.startOpen) startClose(); }
   if (/^(code|code - insiders|cursor)$/.test(a) && / - (visual studio code|cursor)$/i.test(t)) { const was = Z.devTitle; Z.devTitle = t; if (Z.zone === 'dev' && devName(was) !== devName(t)) { Z.dev = null; devLoad(true); } }
-  const rule = AUTO_RULES.find(([, , test]) => test(a, t));
+  if (!f.game && Z.gaming) gameEnd(); // left the game: put things back
+  const rule = AUTO_RULES.find(([, , test]) => test(a, t, f));
   if (!rule) { if (!/^(searchhost|shellexperiencehost|startmenuexperiencehost|lockapp)$/.test(a)) Z.autoLast = null; return; } // other apps: stay where you are
   const [zone, tab] = rule;
   // the PC also reports title changes (a Meet tab in Chrome): act only when the right page changes
@@ -2810,6 +2830,73 @@ function zDev(stage, ctx) {
     ctx.append(box);
   } else if (D.git) ctx.append(head('changed files'), div('dim small pad', 'nothing changed'));
 }
+
+// ------------------------------------------------------------------ things happening on the pc (src/watch.js)
+/** Games: do not disturb on, night light off while playing (put back after), and this phone dims. */
+function gameStart() {
+  if (Z.gaming) return; Z.gaming = { dnd: null, night: null };
+  dispCall({ op: 'state' }, (d) => {
+    if (!Z.gaming) return; Z.gaming = { dnd: !!d.dnd, night: !!d.night };
+    if (!d.dnd) dispCall({ op: 'dnd', on: true }); if (d.night) dispCall({ op: 'night', on: false });
+    toast('game on · do not disturb on' + (d.night ? ', night light off' : ''));
+  });
+  document.body.classList.add('pc-gaming');
+}
+function gameEnd() {
+  const G = Z.gaming; Z.gaming = null; document.body.classList.remove('pc-gaming');
+  if (!G || G.dnd === null) return;
+  if (!G.dnd) dispCall({ op: 'dnd', on: false }); if (G.night) dispCall({ op: 'night', on: true });
+}
+const fmtDur = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? s + ' s' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's'; };
+function pcEvent(m) {
+  const follow = LS.get('followPc', true);
+  if (m.ev === 'meet') {
+    Z.meetLive = m.on ? m : null;
+    // the mic or camera came on: open the meeting console (even if the call window isn't in front)
+    if (m.on && follow && zonesActive() && !Z.typing && !document.querySelector('.afold-bg')) { LS.set('focusTab', 'meeting'); if (Z.zone !== 'focus') setZone('focus'); else renderZone(); toast(`${m.cam ? 'camera' : 'mic'} on · ${m.apps.join(', ')}`); }
+  }
+  if (m.ev === 'share') { Z.share = m.on ? m : null; shareBar(); if (m.on) vibrate([30, 60, 30]); }
+  if (m.ev === 'jobs') {
+    Z.jobs = m.list || []; jobsChip();
+    if (m.done) { vibrate([200, 100, 200]); toast(`${m.done.name}${m.done.dir ? ' · ' + m.done.dir : ''} finished · ${fmtDur(m.done.ms)}`); }
+  }
+  if (m.ev === 'dl') dlCard(m);
+}
+/** A red strip across the top while the screen is shared, with a stop button. */
+function shareBar() {
+  let b = document.querySelector('.pc-share');
+  if (!Z.share) { b?.remove(); return; }
+  if (!b) {
+    b = div('pc-share'); b.append(iconSvg('share', 16), span('', "you're sharing your screen"));
+    const stop = el('button', 'pc-share-x', 'stop sharing');
+    stop.onclick = () => { vibrate(15); stop.textContent = '…'; dispCall({ op: 'sharestop' }, () => setTimeout(() => { if (Z.share) stop.textContent = 'stop sharing'; }, 4000), ); };
+    b.append(stop); document.body.append(b);
+  }
+}
+/** A small pill at the top while installs / builds run on the pc. */
+function jobsChip() {
+  let c = document.querySelector('.pc-jobs');
+  if (!Z.jobs?.length) { c?.remove(); clearInterval(Z.jobsTick); return; }
+  if (!c) { c = div('pc-jobs'); document.body.append(c); }
+  const paint = () => { const j = Z.jobs[0]; if (!j) return; c.textContent = `⟳ ${j.name}${j.dir ? ' · ' + j.dir : ''} · ${fmtDur(Date.now() - j.start)}${Z.jobs.length > 1 ? ' +' + (Z.jobs.length - 1) : ''}`; };
+  paint(); clearInterval(Z.jobsTick); Z.jobsTick = setInterval(paint, 1000);
+}
+/** A finished download: open it, show it in its folder, or bring it to this phone. */
+function dlCard(m) {
+  document.querySelector('.pc-dl')?.remove();
+  const c = div('pc-dl'); const t = div('pc-dl-t'); t.append(iconSvg('download', 16), span('pc-dl-n', m.name), span('dim small', fmtSize(m.size)));
+  const row = div('pc-dl-b');
+  const btn = (label, fn) => { const b = el('button', 'fbtn', label); b.onclick = () => { vibrate(8); c.remove(); fn(); }; row.append(b); };
+  btn('open', () => dispCall({ op: 'fsopen', path: m.path }, () => toast('opened on the pc')));
+  btn('show in folder', () => dispCall({ op: 'fsexplore', path: m.path }));
+  btn('to phone', () => fsDownload(m.path));
+  const x = el('button', 'pc-dl-x', '✕'); x.onclick = () => c.remove();
+  c.append(t, row, x); document.body.append(c); vibrate(20);
+  setTimeout(() => c.remove(), 15000);
+}
+const fmtSize = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+/** After (re)connecting: what's already going on. */
+function pcSync() { dispCall({ op: 'pcnow' }, (d) => { Z.meetLive = d.meet.on ? d.meet : null; Z.share = d.share.on ? d.share : null; Z.jobs = d.jobs; shareBar(); jobsChip(); }); }
 
 /** This app's own settings, in the same style as the other pages (opens from Start). */
 function zSettings(stage) {

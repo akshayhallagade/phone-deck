@@ -373,6 +373,8 @@ const tiles = new tilesMod.TileManager({
 
 // ---------------------------------------------------------------- focused app (auto profiles)
 const focus = { app: '', title: '' };
+const GAME_PATH = /\\steamapps\\common\\|\\Epic Games\\|\\XboxGames\\|\\Riot Games\\|\\EA Games\\|\\Ubisoft Game Launcher\\games\\|\\GOG Galaxy\\Games\\|\\Rockstar Games\\|\\Battle\.net\\|\\WindowsApps\\Microsoft\.(Minecraft|MinecraftUWP)/i;
+const GAME_EXE = /^(valorant(-win64-shipping)?|fortniteclient-win64-shipping|gta5|rdr2|cs2|csgo|dota2|eldenring|r5apex|overwatch|rocketleague|minecraft\.windows|robloxplayerbeta|leagueclient|league of legends|cod|modernwarfare|forzahorizon[45]|pubg|tslgame)$/i;
 let focusTimer = null;
 function startFocusWatch() {
   if (!IS_WIN || focusTimer) return;
@@ -386,7 +388,9 @@ function startFocusWatch() {
         Object.assign(focus, f);
         // File Explorer: also the folder it shows, so the phone's files page can open the same one
         const path = /^explorer$/i.test(f.app) ? await hubMgr.call('expath').catch(() => '') : undefined;
-        broadcast({ t: 'focus', app: f.app, title: f.title, path });
+        // a game? by where its .exe lives (Steam, Epic, Xbox, Riot, EA, Ubisoft, GOG...) or a few known names; asked once per app
+        if (f.app !== focus.gameApp) { focus.gameApp = f.app; const exe = await hubMgr.call('fgpath').catch(() => ''); focus.game = GAME_PATH.test(exe) || GAME_EXE.test(f.app) || (/^javaw$/i.test(f.app) && /minecraft/i.test(f.title)); }
+        broadcast({ t: 'focus', app: f.app, title: f.title, path, game: focus.game || undefined });
       }
     } catch { /* helper restarting */ }
     busy = false;
@@ -398,6 +402,7 @@ function stopFocusWatch() { clearInterval(focusTimer); focusTimer = null; }
 function updateWatchers() {
   const any = [...wss.clients].some((ws) => ws.authed);
   if (any) { tiles.start(); startFocusWatch(); } else { tiles.stop(); stopFocusWatch(); }
+  hubMgr?.watchUpdate(); // mic/camera, share, jobs, downloads: only while a phone is connected
 }
 
 function initPayload() {

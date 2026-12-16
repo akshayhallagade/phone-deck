@@ -1055,3 +1055,22 @@ button.wrow:active { border-color: var(--green); }
 .dtile { flex-direction: row; align-items: center; gap: 8px; }
 .dtile .qt-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dcont { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------- things happening on the pc ---------- */
+.pc-share { position: fixed; top: 0; left: 0; right: 0; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 8px 14px calc(8px) max(14px, env(safe-area-inset-left)); background: var(--red); color: #1a0505; font-weight: 700; font-size: 13px; }
+.pc-share-x { margin-left: auto; border: 0; border-radius: 8px; padding: 6px 14px; background: #1a0505; color: #fff; font: inherit; font-size: 12px; }
+.pc-jobs { position: fixed; top: 8px; right: 12px; z-index: 55; padding: 5px 12px; border-radius: 12px; background: #67E8F922; border: 1px solid #67E8F966; color: var(--cyan); font-size: 11px; pointer-events: none; animation: pcj 1.6s ease-in-out infinite; }
+@keyframes pcj { 50% { border-color: #67E8F922; } }
+.pc-dl { position: fixed; right: 14px; bottom: 14px; z-index: 58; width: min(420px, 60vw); padding: 12px 14px; border-radius: 14px; border: 1px solid #4ADE8066; background: var(--panel-2); box-shadow: 0 10px 30px #000a; display: flex; flex-direction: column; gap: 10px; }
+.pc-dl-t { display: flex; align-items: center; gap: 8px; color: var(--green); padding-right: 22px; }
+.pc-dl-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.pc-dl-b { display: flex; gap: 8px; } .pc-dl-b .fbtn { flex: 1; padding: 8px 6px; font-size: 12px; }
+.pc-dl-x { position: absolute; top: 8px; right: 8px; background: none; border: 0; color: var(--dim); font-size: 14px; }
+body.pc-gaming::after { content: ''; position: fixed; inset: 0; z-index: 70; background: #000; opacity: .55; pointer-events: none; }
+.vremote { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+.vr-t { max-width: 90%; text-align: center; color: var(--dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vr-main { display: flex; gap: 16px; align-items: center; }
+.vr-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.vr-b { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 16px; min-width: 84px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 11px; }
+.vr-b:active { transform: scale(.95); border-color: var(--green); }
+.vr-pp { padding: 20px 34px; border-color: #4ADE8088; background: #4ADE8018; color: var(--green); font-size: 12px; }

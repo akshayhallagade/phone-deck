@@ -363,6 +363,7 @@ function onMessage(m) {
       updateStatus();
       ping();
       if (m.focus) onFocus(m.focus);
+      if (typeof pcSync === 'function') setTimeout(pcSync, 600); // what's already going on at the pc
       if (state.prefs.volume && m.platform === 'win32') send({ t: 'volume', op: 'get' }, true);
       renderAll();
       break;
@@ -371,6 +372,7 @@ function onMessage(m) {
     case 'result': onResult(m); break;
     case 'tile': onTile(m.key, m.value); break;
     case 'focus': onFocus(m); break;
+    case 'pcev': if (typeof pcEvent === 'function') pcEvent(m); break; // zones.js: mic/camera, share, jobs, downloads
     case 'volume': state.volume = m; renderVolume(); break;
     case 'pong':
       if (state.pingAt) { state.latency = Math.round(performance.now() - state.pingAt); state.pingAt = 0; updateStatus(); }
@@ -1145,7 +1147,7 @@ const exe = (a) => (/\.exe$/i.test(a) ? a : a + '.exe');
 
 let switchTimer = null;
 function onFocus(f) {
-  state.focus = { app: f.app || '', title: f.title || '', path: f.path || '' };
+  state.focus = { app: f.app || '', title: f.title || '', path: f.path || '', game: !!f.game };
   if (typeof zAutoZone === 'function') zAutoZone(state.focus); // zones.js: open the page for this app
   if (!state.deck) return;
   if (state.view === 'profiles') renderProfiles();
