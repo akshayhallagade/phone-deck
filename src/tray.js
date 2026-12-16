@@ -4,7 +4,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
-function createTray({ onPair, onRestart, onLog, onQuit }) {
+function createTray({ onPair, onSettings, onRestart, onLog, onQuit }) {
   if (process.platform !== 'win32') return { set() {}, note() {}, stop() {} };
   let proc = null; let stopped = false; let last = '';
   const start = () => {
@@ -14,7 +14,7 @@ function createTray({ onPair, onRestart, onLog, onQuit }) {
       buf += d; let i;
       while ((i = buf.indexOf('\n')) >= 0) {
         const w = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-        ({ pair: onPair, restart: onRestart, log: onLog, quit: onQuit })[w]?.();
+        ({ pair: onPair, settings: onSettings, restart: onRestart, log: onLog, quit: onQuit })[w]?.();
       }
     });
     proc.stderr.on('data', (d) => console.error('[tray]', String(d).trim()));

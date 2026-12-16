@@ -19,6 +19,8 @@ const Z = {
 // The owner removed the git and VS code pages (zCode is kept; add 'code' back here to bring it back).
 const ZONES = ['media', 'web', 'files', 'focus', 'display', 'quick', 'sys', 'docker']; // everyday first, then pc controls, then dev
 if (Z.zone === 'power') { Z.zone = 'quick'; LS.set('qTab', 'power'); } // power is a tab of quick now
+/** Pages shown in the menu: the PC's settings window can hide some. */
+const zonesShown = () => { const h = state.settings?.hiddenZones || []; const v = ZONES.filter((z) => !h.includes(z)); return v.length ? v : ZONES; };
 if (Z.zone === 'apps') Z.zone = 'web'; // apps opens from the start button now
 if (!ZONES.includes(Z.zone)) Z.zone = 'web'; // a removed page was last open
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -119,7 +121,9 @@ function watch() {
 function renderRail() {
   const rail = $z('.zrail');
   rail.innerHTML = '';
-  for (const z of ZONES) {
+  const shown = zonesShown();
+  if (!shown.includes(Z.zone)) { Z.zone = shown[0]; LS.set('zone', Z.zone); setTimeout(() => { renderZone(); watch(); }); }
+  for (const z of shown) {
     const label = { code: 'VS code' }[z] || z; // what the rail shows; the page id stays the same
     const b = el('button', z === Z.zone ? 'on' : '', z === Z.zone ? `[${label}]` : label);
     b.onclick = () => { vibrate(8); setZone(z); };

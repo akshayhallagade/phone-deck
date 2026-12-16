@@ -367,7 +367,7 @@ function onMessage(m) {
       renderAll();
       break;
     case 'deck': state.deck = m.deck; renderAll(); break;
-    case 'settings': state.settings = m.settings; if (state.view === 'settings') renderSettings(); break;
+    case 'settings': state.settings = m.settings; if (state.view === 'settings') renderSettings(); if (typeof renderRail === 'function' && typeof zonesActive === 'function' && zonesActive()) renderRail(); break;
     case 'result': onResult(m); break;
     case 'tile': onTile(m.key, m.value); break;
     case 'focus': onFocus(m); break;

@@ -119,9 +119,14 @@ function readBody(req, limit = 10_000) {
   });
 }
 
+// "Tailscale only" (settings window): answer only this PC and Tailscale addresses (encrypted), not plain home Wi-Fi.
+const isTailscale = (ip) => { ip = String(ip).replace(/^::ffff:/, ''); const m = /^100\.(\d+)\./.exec(ip); return (m && m[1] >= 64 && m[1] <= 127) || /^fd7a:115c:a1e0:/i.test(ip); };
+const allowedFrom = (req) => isLocal(req) || !store.getSettings().tailscaleOnly || isTailscale(req.socket.remoteAddress);
+
 async function handleHttp(req, res) {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
+  if (!allowedFrom(req)) return send(res, 403, 'Phone Deck only answers over Tailscale on this PC (settings window).', 'text/plain');
 
   try {
     // --- pairing endpoints
@@ -163,7 +168,7 @@ async function handleHttp(req, res) {
     }
 
     // --- PC-only pages (pairing screen + device management)
-    if (p === '/pair' || p.startsWith('/api/local/')) {
+    if (p === '/pair' || p === '/settings' || p.startsWith('/api/local/')) {
       if (!isLocal(req)) return send(res, 403, 'Only available on the PC running Phone Deck', 'text/plain');
       if (p === '/pair') return serveFile(res, path.join(PUBLIC_DIR, 'pair.html'));
       if (p === '/api/local/info') {
@@ -179,6 +184,36 @@ async function handleHttp(req, res) {
           dataDir: store.dataDir,
           apk: fs.existsSync(APK_PATH) ? { url: url + 'app.apk', qr: await svg(url + 'app.apk') } : null,
         });
+      }
+      if (p === '/settings') return serveFile(res, path.join(PUBLIC_DIR, 'settings.html'));
+      if (p === '/api/local/status') {
+        const st = store.getSettings();
+        const ts = lanAddresses().find((a) => isTailscale(a.address));
+        return send(res, 200, {
+          version: pkg.version, host: os.hostname(), uptime: process.uptime(), memMB: Math.round(process.memoryUsage().rss / 1048576),
+          supervised: !!process.env.PD_SUPERVISED, port: PORT, tailscale: ts?.address || '', wifi: (lanAddresses().find((a) => !a.virtual) || {}).address || '',
+          tailscaleOnly: !!st.tailscaleOnly, hiddenZones: st.hiddenZones || [],
+          phones: store.listClients().map(({ hash, ...c }) => ({ ...c, online: online().some((w) => w.clientId === c.id) })),
+        });
+      }
+      if (p === '/api/local/settings' && req.method === 'POST') {
+        const b = await readBody(req);
+        const patch = {};
+        if (typeof b.tailscaleOnly === 'boolean') patch.tailscaleOnly = b.tailscaleOnly;
+        if (Array.isArray(b.hiddenZones)) patch.hiddenZones = b.hiddenZones.filter((z) => /^[a-z]{2,12}$/.test(z)).slice(0, 20);
+        const s = store.saveSettings(patch);
+        broadcast({ t: 'settings', settings: s });
+        if (patch.tailscaleOnly) for (const w of wss.clients) if (w._socket && !isTailscale(w._socket.remoteAddress) && !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(w._socket.remoteAddress)) w.close(4003, 'Tailscale only');
+        return send(res, 200, { ok: true });
+      }
+      if (p === '/api/local/log') {
+        let txt = ''; try { txt = fs.readFileSync(path.join(store.dataDir, 'agent.log'), 'utf8').slice(-60000); } catch { /* none */ }
+        const lines = txt.split(/\r?\n/).filter((l) => l.trim() && !/\bpin\b|token|secret|password/i.test(l)).slice(-150);
+        return send(res, 200, { lines });
+      }
+      if (p === '/api/local/restart' && req.method === 'POST') {
+        if (!process.env.PD_SUPERVISED) return send(res, 400, { error: 'Restart works when Phone Deck was started at sign-in (src/run.js).' });
+        send(res, 200, { ok: true }); tray?.stop(); return setTimeout(() => process.exit(75), 300);
       }
       if (p === '/api/local/new-pin' && req.method === 'POST') { pin = newPin(); printPairing(); return send(res, 200, { pin }); }
       if (p === '/api/local/revoke' && req.method === 'POST') {
@@ -302,6 +337,7 @@ function initPayload() {
 }
 
 wss.on('connection', (ws, req) => {
+  if (!allowedFrom(req)) return ws.close(4003, 'Tailscale only');
   ws.authed = false;
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
@@ -420,6 +456,7 @@ server.listen(PORT, '0.0.0.0', async () => {
   if (!args.has('--no-tray')) {
     tray = createTray({
       onPair: () => openTarget(`http://localhost:${PORT}/pair`).catch(() => {}),
+      onSettings: () => openTarget(`http://localhost:${PORT}/settings`).catch(() => {}),
       onLog: () => { const f = path.join(store.dataDir, 'agent.log'); require('child_process').spawn('notepad.exe', [f], { detached: true, stdio: 'ignore' }).unref(); },
       onRestart: () => {
         if (process.env.PD_SUPERVISED) { tray.stop(); return process.exit(75); } // src/run.js starts it again

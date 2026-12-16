@@ -27,7 +27,8 @@ $menu = New-Object Windows.Forms.ContextMenuStrip
 $status = $menu.Items.Add('Phone Deck'); $status.Enabled = $false
 [void]$menu.Items.Add('-')
 $send = { param($word) $out.WriteLine($word); $out.Flush() }
-($menu.Items.Add('Pair a phone / paired phones…')).add_Click({ & $send 'pair' })
+($menu.Items.Add('Settings...')).add_Click({ & $send 'settings' })
+($menu.Items.Add('Pair a phone...')).add_Click({ & $send 'pair' })
 ($menu.Items.Add('Restart Phone Deck')).add_Click({ & $send 'restart' })
 ($menu.Items.Add('Open log')).add_Click({ & $send 'log' })
 [void]$menu.Items.Add('-')
@@ -36,7 +37,7 @@ $send = { param($word) $out.WriteLine($word); $out.Flush() }
   if ($r -eq 'OK') { & $send 'quit' }
 })
 $tray.ContextMenuStrip = $menu
-$tray.add_MouseClick({ param($s, $e) if ($e.Button -eq 'Left') { & $send 'pair' } })
+$tray.add_MouseClick({ param($s, $e) if ($e.Button -eq 'Left') { & $send 'settings' } })
 
 # read Phone Deck's lines without blocking the icon's message loop
 $in = [Console]::In
