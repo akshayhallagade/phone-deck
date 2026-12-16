@@ -2730,6 +2730,10 @@ let autoTimer = null;
 function zAutoZone(f) {
   if (!LS.get('followPc', true) || !zonesActive()) return;
   const a = String(f.app || '').toLowerCase().replace(/\.exe$/, ''); const t = String(f.title || '');
+  // Windows Start opened on the PC: open Start here too; close it again when the PC's Start closes (if it opened that way)
+  // newer Windows 11 runs Start (and its search) in SearchHost
+  if (a === 'startmenuexperiencehost' || a === 'searchhost') { if (!Z.startOpen && !Z.typing && !document.querySelector('.afold-bg, dialog[open]')) { startOpen(); Z.startAuto = true; } return; }
+  if (Z.startAuto) { Z.startAuto = false; if (Z.startOpen) startClose(); }
   const rule = AUTO_RULES.find(([, , test]) => test(a, t));
   if (!rule) { if (!/^(searchhost|shellexperiencehost|startmenuexperiencehost|lockapp)$/.test(a)) Z.autoLast = null; return; } // other apps: stay where you are
   const [zone, tab] = rule;
