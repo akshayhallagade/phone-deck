@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Phone Deck · connect</title>
+<style>
+  @font-face { font-family: 'JetBrains Mono'; font-weight: 400; src: url('fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2'); }
+  @font-face { font-family: 'JetBrains Mono'; font-weight: 700; src: url('fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2'); }
+  :root { --bg:#0B0E0C; --panel:#111613; --line:#25322A; --text:#D7E5DB; --dim:#8BA294; --green:#4ADE80; --red:#F87171; --sel:#132219; --ink:#060807; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 'JetBrains Mono', monospace; }
+  button, input { font: inherit; color: inherit; }
+  form { min-height: 100%; display: flex; flex-direction: column; }
+  main { flex: 1; padding: calc(30px + env(safe-area-inset-top)) 20px 22px; display: flex; flex-direction: column; gap: 18px; }
+  .meta { color: var(--dim); font-size: 12px; }
+  h1 { margin: 0; font-size: 24px; font-weight: 700; }
+  .cur { display: inline-block; width: 11px; height: 22px; background: var(--green); vertical-align: -3px; margin-left: 4px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .lead { margin: 0; color: var(--dim); line-height: 1.55; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .sec-row { display: flex; justify-content: space-between; align-items: center; }
+  .sec { color: var(--dim); font-size: 11px; letter-spacing: .04em; }
+  .icon-only { background: none; border: 0; color: var(--dim); padding: 4px; display: flex; }
+  .icon-only.spin svg { animation: spin 1s linear infinite; }
+  .pc { display: flex; align-items: center; gap: 12px; width: 100%; height: 50px; padding: 0 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; text-align: left; }
+  .pc.sel { background: var(--sel); border-color: var(--green); }
+  .pc .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex: none; }
+  .pc .dot.off { background: var(--dim); }
+  .pc .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .pc .main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pc .main span { font-size: 11px; color: var(--dim); }
+  .pc .go { font-size: 12px; color: var(--green); flex: none; }
+  .pc .go.off { color: var(--dim); }
+  .empty { color: var(--dim); font-size: 12px; padding: 4px 0; }
+  .divider { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 11px; }
+  .divider span { flex: 1; height: 1px; background: var(--line); }
+  .manual { display: flex; gap: 14px; }
+  .scan { width: 112px; height: 112px; flex-shrink: 0; border: 1px dashed var(--green); border-radius: 6px; background: var(--panel); color: var(--green);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 12px; }
+  .addr { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .addr label { color: var(--dim); font-size: 11px; }
+  .addr input { width: 100%; height: 44px; padding: 0 10px; background: var(--ink); border: 1px solid var(--line); border-radius: 4px; font-size: 14px; }
+  .addr input:focus { outline: none; border-color: var(--green); }
+  .addr .note { color: var(--dim); font-size: 11px; }
+  .error { color: var(--red); font-size: 12px; margin: -6px 0 0; }
+  .why { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text, #D7E5DB); border: 1px solid #FACC1555; background: #FACC150f; border-radius: 8px; padding: 8px 10px; }
+  .why span { flex: 1; }
+  .why button { flex: none; background: none; border: 1px solid var(--green); color: var(--green); border-radius: 6px; font: inherit; padding: 5px 10px; }
+  main > .why { grid-column: 2; }
+  .cta { margin-top: auto; height: 52px; border: 0; border-radius: 6px; background: var(--green); color: var(--bg); font-weight: 700; font-size: 14px; }
+  .foot { text-align: center; color: var(--dim); font-size: 11px; }
+  /* phone sideways: PCs left, address right (input on top so the keyboard never hides it) */
+  @media (orientation: landscape) and (max-height: 560px) {
+    main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr; gap: 8px 28px; padding: 14px 20px; }
+    main > * { grid-column: 1; }
+    main > .list { grid-row: 4 / span 3; margin-top: 6px; }
+    main > .divider { display: none; }
+    main > .manual, main > .error, main > .cta, main > .foot { grid-column: 2; }
+    main > .manual { grid-row: 1 / span 3; align-self: start; }
+    main > .error { grid-row: 4; margin: 0; }
+    main > .cta { grid-row: 5; margin: 0; align-self: start; }
+    main > .foot { grid-row: 6; }
+  }
+</style>
+</head>
+<body>
+<form id="form" autocomplete="off"><main>
+  <div class="meta" id="meta">phone-deck · first run</div>
+  <h1>pair --with-pc<span class="cur"></span></h1>
+  <p class="lead">Open Phone Deck on your Windows PC (start.bat), then pick it below or scan its code.</p>
+  <section class="list">
+    <div class="sec-row"><div class="sec" id="foundLabel">// wifi · looking for pcs…</div>
+      <button type="button" class="icon-only" id="rescan" aria-label="Scan again"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7 M20 4v7h-7"/></svg></button></div>
+    <div class="list" id="found"></div>
+  </section>
+  <div class="divider"><span></span>or pair manually<span></span></div>
+  <div class="manual">
+    <button type="button" class="scan" id="scan"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h3v3h-3z M18 18h3v3h-3z M6 6h1v1H6z M17 6h1v1h-1z M6 17h1v1H6z"/></svg>scan qr</button>
+    <div class="addr">
+      <label for="addr">address shown on PC</label>
+      <input id="addr" inputmode="url" placeholder="192.168.1.5:8765" autocapitalize="off" spellcheck="false">
+      <div class="note">the PIN comes next</div>
+    </div>
+  </div>
+  <p class="error" id="error"></p>
+  <div class="why" id="why" hidden><span id="whyText"></span><button type="button" id="wake" hidden>wake pc</button></div>
+  <button class="cta" type="submit" id="go">connect ⏎</button>
+  <div class="foot">not listed? share a wifi network, or type the PC's tailscale address</div>
+</main></form>
+<script>
+  const bridge = window.PhoneDeck;
+  const $ = (id) => document.getElementById(id);
+  const PORT = 8765;
+  const err = new URLSearchParams(location.search).get('error');
+  if (err) $('error').textContent = '✗ ' + err;
+  try { $('meta').textContent = 'phone-deck ' + bridge.version() + ' · connect'; } catch (e) { /* browser */ }
+
+  function connect(value) {
+    if (!value.trim()) { $('error').textContent = '✗ pick a pc or enter its address'; return; }
+    if (!bridge.connect(value)) $('error').textContent = '✗ that does not look like an address';
+    else $('error').textContent = 'connecting…';
+  }
+  $('form').onsubmit = (e) => { e.preventDefault(); connect(selected || $('addr').value); };
+  $('addr').oninput = () => { selected = null; render(); };
+  $('scan').onclick = () => bridge.scanQr();
+  window.onQr = (text) => { $('addr').value = text.replace(/#.*$/, ''); connect(text); };
+  window.onQrError = (m) => { if (m !== 'cancelled') $('error').textContent = '✗ scan failed: ' + m; };
+
+  let recent = [];
+  try { recent = JSON.parse(bridge.recent()).map((u) => u.replace(/^https?:\/\//, '').replace(/\/$/, '')); } catch (e) { /* none */ }
+  let found = [];
+  let selected = null;
+  let scanning = false;
+
+  function render() {
+    const box = $('found');
+    box.innerHTML = '';
+    const rows = found.map((f) => ({ ...f, on: true }));
+    for (const r of recent) if (!rows.some((x) => x.addr === r)) rows.push({ addr: r, host: r.split(':')[0], os: '', on: false });
+    if (!selected && !$('addr').value && rows.length && rows[0].on) selected = rows[0].addr;
+    for (const r of rows) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pc' + (selected === r.addr ? ' sel' : '');
+      b.innerHTML = '<span class="dot"></span><span class="main"><b></b><span></span></span><span class="go"></span>';
+      b.querySelector('.dot').classList.toggle('off', !r.on);
+      b.querySelector('b').textContent = r.host.toUpperCase();
+      b.querySelector('.main span').textContent = r.addr.replace(':' + PORT, '') + (r.os ? ' · ' + r.os : '');
+      const go = b.querySelector('.go');
+      const canWake = !r.on && !scanning && wakeMac();
+      go.textContent = r.on ? 'pair →' : (scanning ? 'looking…' : canWake ? 'wake →' : 'asleep');
+      go.classList.toggle('off', !r.on && !canWake);
+      b.onclick = () => connect(r.addr);
+      if (canWake) go.onclick = (e) => { e.stopPropagation(); wakeNow(); };
+      box.append(b);
+    }
+    if (!rows.length) {
+      const e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = scanning ? 'looking on this wifi…' : 'no pcs found. start Phone Deck on the pc, then tap ↻';
+      box.append(e);
+    }
+    $('foundLabel').textContent = '// wifi · ' + (scanning ? 'looking… ' : '') + found.length + ' found';
+    const pick = rows.find((x) => x.addr === selected);
+    $('go').textContent = pick ? 'connect to ' + pick.host.toUpperCase() + ' ⏎' : 'connect ⏎';
+  }
+
+  async function hello(addr) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 1200);
+    try {
+      const r = await fetch('http://' + addr + '/api/hello', { signal: ctl.signal, cache: 'no-store' });
+      const j = await r.json();
+      if (j.app !== 'phone-deck') throw new Error('no');
+      return j;
+    } finally { clearTimeout(t); }
+  }
+
+  async function scan() {
+    if (scanning) return;
+    let ip = '';
+    try { ip = bridge.localIp ? bridge.localIp() : ''; } catch (e) { /* old app */ }
+    if (!ip && recent.length) ip = recent[0].split(':')[0];
+    if (!/^\d+\.\d+\.\d+\.\d+$/.test(ip)) { render(); return; }
+    scanning = true; found = [];
+    $('rescan').classList.add('spin');
+    render();
+    const base = ip.split('.').slice(0, 3).join('.') + '.';
+    const addrs = [];
+    for (let i = 1; i < 255; i++) if (base + i !== ip) addrs.push(base + i + ':' + PORT);
+    for (let i = 0; i < addrs.length; i += 48) {
+      await Promise.all(addrs.slice(i, i + 48).map((a) => hello(a).then((j) => {
+        if (found.some((f) => f.host === j.host)) return;
+        found.push({ addr: a, host: j.host, os: j.os || '' });
+        render();
+      }).catch(() => {})));
+    }
+    scanning = false;
+    $('rescan').classList.remove('spin');
+    render();
+  }
+  $('rescan').onclick = () => { selected = null; scan(); };
+
+  // Why can't we connect? Ask the phone what it's on, and knock on each saved address.
+  function explain() {
+    if (!err || !bridge.probe) return;
+    let net = {}; try { net = JSON.parse(bridge.netState()); } catch (e) { /* old app */ }
+    const pc = (bridge.lastPc && bridge.lastPc()) || '';
+    const say = (text, canWake) => {
+      $('why').hidden = false; $('whyText').textContent = text;
+      $('wake').hidden = !(canWake && pc && net.wifi);
+    };
+    if (!net.wifi && !net.internet) return say('This phone has no Wi-Fi or mobile data. Turn one on.');
+    const ts = recent.filter((a) => /^100\./.test(a));
+    window.onProbe = (json) => {
+      let r = {}; try { r = JSON.parse(json); } catch (e) { /* none */ }
+      const vals = Object.values(r);
+      if (vals.includes('ok')) return say('The PC answers now · connecting…');
+      if (vals.includes('refused')) return say("The PC is on, but Phone Deck isn't running on it. Sign in to Windows, or start Phone Deck from its tray icon or start.bat.");
+      if (ts.length && !net.vpn) return say(net.wifi ? 'Tailscale is off on this phone. Turn it on to reach the PC away from home. At home: is the PC asleep or off?' : 'Tailscale is off on this phone. Turn it on in the Tailscale app.', true);
+      say(net.wifi ? "The PC doesn't answer. It's probably asleep or off (or Phone Deck isn't running)." : "The PC doesn't answer over the internet. It's probably asleep or off, or Tailscale is off on the PC.", true);
+    };
+    bridge.probe(JSON.stringify(recent));
+  }
+  function wakeMac() { try { return (bridge.lastPc && bridge.lastPc() || '').split('|')[1] || ''; } catch (e) { return ''; } }
+  function wakeNow() {
+    const mac = wakeMac(); if (!mac) return;
+    $('why').hidden = false;
+    $('wake').textContent = 'waking…'; $('wake').disabled = true;
+    window.onWake = (r) => {
+      $('whyText').textContent = r === 'ok' ? 'Wake-up sent. The PC needs 10-20 s; this screen connects on its own when it answers.' : 'Could not send the wake-up: ' + r;
+      setTimeout(() => { $('wake').textContent = 'wake pc'; $('wake').disabled = false; }, 4000);
+    };
+    bridge.wake(mac);
+  }
+  $('wake').onclick = wakeNow;
+  explain();
+
+  // After a failed connection, keep trying every saved address (Wi-Fi, Tailscale) and use the first that answers.
+  if (err && recent.length) {
+    let tries = 0;
+    const retry = async () => {
+      tries++;
+      try {
+        const addr = await Promise.any(recent.map((a) => hello(a).then(() => a)));
+        $('error').textContent = 'pc is back · connecting…';
+        bridge.connect(addr);
+        return;
+      } catch (e) { /* still offline */ }
+      $('error').textContent = '✗ ' + err + ' · retrying every 3s (' + tries + ')';
+      setTimeout(retry, 3000);
+    };
+    retry();
+  }
+  render();
+  scan();
+</script>
+</body>
+</html>

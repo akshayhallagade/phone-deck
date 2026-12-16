@@ -1,0 +1,446 @@
+'use strict';
+// Phone Deck agent: serves the phone web app over your local network and runs
+// button actions on this PC.
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { WebSocketServer } = require('ws');
+const QRCode = require('qrcode');
+
+const store = require('./store');
+const actions = require('./actions');
+const tilesMod = require('./tiles');
+const { input, openTarget, IS_WIN, volume } = require('./platform');
+const { Spotify } = require('./spotify');
+const { Obs, setShared: setSharedObs } = require('./obs');
+const { createHub } = require('./hub');
+const stream = require('./stream');
+const transfer = require('./files-transfer');
+const pkg = require('../package.json');
+const { createTray, startupFile, hasStartup } = require('./tray');
+
+const args = new Set(process.argv.slice(2));
+const settings = store.getSettings();
+const PORT = parseInt(process.env.PORT, 10) || settings.port || 8765;
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const APK_PATH = path.join(__dirname, '..', 'dist', 'PhoneDeck.apk');
+
+// ---------------------------------------------------------------- network
+function lanAddresses() {
+  const skip = /(vethernet|virtualbox|vmware|wsl|hyper-v|docker|loopback|tailscale|zerotier|vpn|bluetooth)/i;
+  const out = [];
+  for (const [name, addrs] of Object.entries(os.networkInterfaces())) {
+    for (const a of addrs || []) {
+      if (a.family !== 'IPv4' || a.internal) continue;
+      out.push({ name, address: a.address, virtual: skip.test(name), mac: a.mac });
+    }
+  }
+  const privateIp = (ip) => /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+  out.sort((x, y) => (x.virtual - y.virtual) || (privateIp(y.address) - privateIp(x.address)));
+  return out;
+}
+function osLabel() {
+  if (process.platform !== 'win32') return os.type();
+  const build = Number(os.release().split('.')[2] || 0);
+  return build >= 22000 ? 'Windows 11' : 'Windows 10';
+}
+const phoneUrl = () => `http://${(lanAddresses()[0] || { address: 'localhost' }).address}:${PORT}/`;
+
+// ---------------------------------------------------------------- pairing
+let pin = newPin();
+function newPin() { return String(crypto.randomInt(0, 1e6)).padStart(6, '0'); }
+const failures = new Map(); // ip -> { count, until }
+
+function checkPin(ip, attempt) {
+  const f = failures.get(ip) || { count: 0, until: 0 };
+  if (f.until > Date.now()) return { ok: false, error: 'Too many wrong PINs. Wait a minute and try again.' };
+  const ok = typeof attempt === 'string' && attempt.length === pin.length
+    && crypto.timingSafeEqual(Buffer.from(attempt), Buffer.from(pin));
+  if (ok) { failures.delete(ip); return { ok: true }; }
+  f.count += 1;
+  if (f.count >= 5) { f.count = 0; f.until = Date.now() + 60_000; pin = newPin(); printPairing(); }
+  failures.set(ip, f);
+  return { ok: false, error: 'Wrong PIN' };
+}
+
+async function printPairing() {
+  const url = phoneUrl();
+  const qr = await QRCode.toString(url, { type: 'terminal', small: true });
+  console.log('\n' + qr);
+  console.log(`  Phone Deck v${pkg.version} is running.`);
+  console.log(`  1. Scan the QR code with your phone (same Wi-Fi), or open: ${url}`);
+  console.log(`  2. Enter this PIN on your phone:  ${pin.slice(0, 3)} ${pin.slice(3)}`);
+  console.log(`  Pairing page on this PC: http://localhost:${PORT}/pair\n`);
+}
+
+// ---------------------------------------------------------------- tray icon
+let tray = null;
+const offSince = new Map(); // phone id -> when it went away
+const online = () => [...wss.clients].filter((w) => w.authed);
+function trayUpdate() {
+  if (!tray) return;
+  const names = [...new Set(online().map((w) => store.listClients().find((c) => c.id === w.clientId)?.name).filter(Boolean))];
+  const tailscale = lanAddresses().some((a) => /tailscale/i.test(a.name) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address));
+  if (names.length) tray.set('green', `Phone Deck · ${names.join(', ')} connected`);
+  else if (!tailscale) tray.set('red', 'Phone Deck · Tailscale is off: phone works only on home Wi-Fi');
+  else tray.set('grey', 'Phone Deck · no phone connected');
+}
+
+// ---------------------------------------------------------------- http
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
+};
+
+const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+
+function send(res, status, body, type = 'application/json') {
+  const data = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
+  res.writeHead(status, {
+    'Content-Type': type,
+    'Cache-Control': 'no-cache',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+  });
+  res.end(data);
+}
+
+function readBody(req, limit = 10_000) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('Body too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString() || '{}')); } catch (e) { reject(e); } });
+    req.on('error', reject);
+  });
+}
+
+async function handleHttp(req, res) {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+
+  try {
+    // --- pairing endpoints
+    if (p === '/api/pair' && req.method === 'POST') {
+      const body = await readBody(req);
+      const result = checkPin(req.socket.remoteAddress, String(body.pin || '').replace(/\D/g, ''));
+      if (!result.ok) return send(res, 403, { error: result.error });
+      const { token, client } = store.addClient(body.name);
+      pin = newPin(); // one PIN pairs one phone
+      console.log(`Paired new device: ${client.name}`);
+      tray?.note('New phone paired', `${client.name} can now control this PC. Not you? Click here, then remove it.`);
+      printPairing();
+      return send(res, 200, { token, name: client.name });
+    }
+
+    // --- discovery: lets the Android app find PCs on the Wi-Fi (no secrets here)
+    if (p === '/api/hello') {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      return send(res, 200, { app: 'phone-deck', host: os.hostname(), version: pkg.version, platform: process.platform, os: osLabel() });
+    }
+
+    // --- Spotify sign-in, opened in the PC browser (Spotify only allows a 127.0.0.1 callback)
+    if (p === '/spotify/login' || p === '/spotify/callback') {
+      if (!isLocal(req)) return send(res, 403, 'Only available on the PC running Phone Deck', 'text/plain');
+      const page = (title, body) => send(res, 200, `<!doctype html><meta charset="utf-8"><title>${title}</title><body style="background:#0B0E0C;color:#D7E5DB;font:15px monospace;padding:40px"><h2 style="color:#4ADE80">${title}</h2><p>${body}</p>`, 'text/html; charset=utf-8');
+      if (p === '/spotify/login') {
+        let to;
+        try { to = spotify.loginUrl(); } catch (err) { return page('Spotify', err.message); }
+        res.writeHead(302, { Location: to });
+        return res.end();
+      }
+      try {
+        await spotify.callback(url.searchParams);
+        broadcast({ t: 'spotify', op: 'status', ok: true, data: spotify.status() });
+        return page('Spotify connected', 'You can close this tab and use the media zone on your phone.');
+      } catch (err) {
+        return page('Spotify sign-in failed', String(err.message).replace(/</g, '&lt;'));
+      }
+    }
+
+    // --- PC-only pages (pairing screen + device management)
+    if (p === '/pair' || p.startsWith('/api/local/')) {
+      if (!isLocal(req)) return send(res, 403, 'Only available on the PC running Phone Deck', 'text/plain');
+      if (p === '/pair') return serveFile(res, path.join(PUBLIC_DIR, 'pair.html'));
+      if (p === '/api/local/info') {
+        const url = phoneUrl();
+        const svg = (u) => QRCode.toString(u, { type: 'svg', margin: 1, width: 280 });
+        const addresses = await Promise.all(lanAddresses().map(async (a) => {
+          const u = `http://${a.address}:${PORT}/`;
+          return { ...a, url: u, qr: await svg(u + '#pin=' + pin) };
+        }));
+        return send(res, 200, {
+          url, pin, qr: await svg(url + '#pin=' + pin), addresses,
+          clients: store.listClients().map(({ hash, ...c }) => ({ ...c, online: online().some((w) => w.clientId === c.id) })),
+          dataDir: store.dataDir,
+          apk: fs.existsSync(APK_PATH) ? { url: url + 'app.apk', qr: await svg(url + 'app.apk') } : null,
+        });
+      }
+      if (p === '/api/local/new-pin' && req.method === 'POST') { pin = newPin(); printPairing(); return send(res, 200, { pin }); }
+      if (p === '/api/local/revoke' && req.method === 'POST') {
+        const { id } = await readBody(req);
+        store.removeClient(id);
+        for (const ws of wss.clients) if (ws.clientId === id) ws.close(4001, 'Revoked');
+        return send(res, 200, { ok: true });
+      }
+      return send(res, 404, { error: 'Not found' });
+    }
+
+    // --- smooth live video of one screen (needs a one-time ticket from the logged-in connection)
+    if (p === '/api/stream') return stream.serve(req, res, url);
+    // --- files page: download a PC file / upload a phone file (one-time tickets too)
+    if (p === '/api/file' || p.startsWith('/api/file/')) return transfer.download(req, res, url);
+    if (p === '/api/upload') return transfer.upload(req, res, url);
+
+    // --- Android app download (built with android\\build-apk.bat)
+    if (p === '/app.apk') {
+      return fs.readFile(APK_PATH, (err, data) => {
+        if (err) return send(res, 404, 'The Android app has not been built yet. Run android\\build-apk.bat on the PC.', 'text/plain');
+        res.writeHead(200, {
+          'Content-Type': 'application/vnd.android.package-archive',
+          'Content-Disposition': 'attachment; filename="PhoneDeck.apk"',
+          'Content-Length': data.length,
+        });
+        res.end(data);
+      });
+    }
+
+    // --- static phone app
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', 'text/plain');
+    const rel = p === '/' ? 'index.html' : decodeURIComponent(p).replace(/^\/+/, '');
+    const file = path.normalize(path.join(PUBLIC_DIR, rel));
+    if (!file.startsWith(PUBLIC_DIR + path.sep)) return send(res, 403, 'Forbidden', 'text/plain');
+    return serveFile(res, file);
+  } catch (err) {
+    console.error(err);
+    return send(res, 500, { error: err.message });
+  }
+}
+
+function serveFile(res, file) {
+  fs.readFile(file, (err, data) => {
+    if (err) return send(res, 404, 'Not found', 'text/plain');
+    send(res, 200, data, MIME[path.extname(file)] || 'application/octet-stream');
+  });
+}
+
+// ---------------------------------------------------------------- websocket
+const server = http.createServer(handleHttp);
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2_500_000 });
+
+function broadcast(msg, except) {
+  const data = JSON.stringify(msg);
+  for (const ws of wss.clients) if (ws.authed && ws !== except && ws.readyState === 1) ws.send(data);
+}
+
+// ---------------------------------------------------------------- live tiles
+function actionCtx() {
+  const s = store.getSettings();
+  return { settings: s, dataDir: store.dataDir, vars: { projectDir: s.projectDir, home: os.homedir() } };
+}
+
+const spotify = new Spotify({
+  dataDir: store.dataDir, port: PORT, openTarget,
+  getClientId: () => String(store.getSettings().spotifyClientId || '').trim(),
+});
+const obs = new Obs({ dataDir: store.dataDir });
+setSharedObs(obs);
+const hubMgr = createHub({ wss, broadcast, getSettings: () => store.getSettings(), spotify, openTarget, obs });
+
+const tiles = new tilesMod.TileManager({
+  getDeck: () => store.getDeck(),
+  getCtx: actionCtx,
+  expandVars: actions.expandVars,
+  onChange: (key, value) => broadcast({ t: 'tile', key, value }),
+});
+
+// ---------------------------------------------------------------- focused app (auto profiles)
+const focus = { app: '', title: '' };
+let focusTimer = null;
+function startFocusWatch() {
+  if (!IS_WIN || focusTimer) return;
+  let busy = false;
+  focusTimer = setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const f = await input.foreground();
+      if (f.app && f.app !== focus.app) {
+        Object.assign(focus, f);
+        broadcast({ t: 'focus', app: f.app, title: f.title });
+      }
+    } catch { /* helper restarting */ }
+    busy = false;
+  }, 1000);
+}
+function stopFocusWatch() { clearInterval(focusTimer); focusTimer = null; }
+
+// Only poll tiles and focus while at least one phone is connected.
+function updateWatchers() {
+  const any = [...wss.clients].some((ws) => ws.authed);
+  if (any) { tiles.start(); startFocusWatch(); } else { tiles.stop(); stopFocusWatch(); }
+}
+
+function initPayload() {
+  return {
+    t: 'init',
+    version: pkg.version,
+    host: os.hostname(),
+    platform: process.platform,
+    deck: store.getDeck(),
+    settings: store.getSettings(),
+    actions: actions.describe(),
+    tileTypes: tilesMod.describe(),
+    tiles: tiles.values(),
+    focus,
+    mac: (lanAddresses().find((a) => !a.virtual) || {}).mac || '', // lets the phone wake this PC on home Wi-Fi
+  };
+}
+
+wss.on('connection', (ws, req) => {
+  ws.authed = false;
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+  const authTimer = setTimeout(() => { if (!ws.authed) ws.close(4000, 'Auth timeout'); }, 10_000);
+  const reply = (m) => ws.readyState === 1 && ws.send(JSON.stringify(m));
+
+  ws.on('message', async (raw) => {
+    let msg;
+    try { msg = JSON.parse(raw); } catch { return; }
+
+    if (!ws.authed) {
+      if (msg.t !== 'auth') return ws.close(4001, 'Not paired');
+      const client = store.findClientByToken(msg.token);
+      if (!client) return ws.close(4001, 'Not paired');
+      clearTimeout(authTimer);
+      ws.authed = true;
+      ws.clientId = client.id;
+      store.touchClient(client.id);
+      console.log(`${client.name} connected from ${req.socket.remoteAddress}`);
+      // a note only when the phone was away a while (it reconnects quietly after every wake-up)
+      if (Date.now() - (offSince.get(client.id) ?? 0) > 10 * 60000 && !online().some((w) => w !== ws && w.clientId === client.id)) tray?.note('Phone connected', `${client.name} is connected to this PC.`);
+      offSince.delete(client.id);
+      trayUpdate();
+      reply(initPayload());
+      return updateWatchers();
+    }
+
+    try {
+      switch (msg.t) {
+        case 'press': return await handlePress(msg, reply);
+        case 'test': return await runAction(msg.action, msg.rid, reply);
+        case 'saveDeck': {
+          const deck = store.saveDeck(msg.deck);
+          tiles.reload();
+          reply({ t: 'saved', rid: msg.rid });
+          return broadcast({ t: 'deck', deck }, ws);
+        }
+        case 'resetDeck': {
+          const deck = store.resetDeck();
+          tiles.reload();
+          return broadcast({ t: 'deck', deck });
+        }
+        case 'saveSettings': {
+          const allowed = ['projectDir', 'terminal', 'spotifyClientId', 'home'];
+          const patch = Object.fromEntries(Object.entries(msg.settings || {}).filter(([k]) => allowed.includes(k)));
+          const s = store.saveSettings(patch);
+          tiles.pokeAll();
+          return broadcast({ t: 'settings', settings: s });
+        }
+        case 'ping': return reply({ t: 'pong' });
+        case 'volume': {
+          const op = ['get', 'set', 'mute', 'unmute'].includes(msg.op) ? msg.op : 'get';
+          const v = await volume(op, Number(msg.level));
+          return broadcast({ t: 'volume', ...v });
+        }
+        default:
+          if (await hubMgr.handle(msg, ws, reply)) return;
+          return reply({ t: 'error', rid: msg.rid, message: 'Unknown message ' + msg.t });
+      }
+    } catch (err) {
+      reply({ t: 'result', rid: msg.rid, ok: false, message: err.message });
+    }
+  });
+
+  ws.on('close', () => {
+    clearTimeout(authTimer); updateWatchers(); hubMgr.updateTimers();
+    if (ws.clientId && !online().some((w) => w !== ws && w.clientId === ws.clientId)) offSince.set(ws.clientId, Date.now());
+    setTimeout(trayUpdate, 100);
+  });
+});
+
+async function handlePress({ pageId, buttonId, rid }, reply) {
+  const deck = store.getDeck();
+  const page = deck.pages.find((pg) => pg.id === pageId);
+  const button = page && page.buttons.find((b) => b && b.id === buttonId);
+  if (!button) return reply({ t: 'result', rid, ok: false, message: 'Button not found' });
+  await runAction(button.action, rid, reply, button.label);
+  if (button.live) tiles.poke(tilesMod.TileManager.key(pageId, buttonId));
+}
+
+async function runAction(action, rid, reply, label = '') {
+  const ctx = actionCtx();
+  const started = Date.now();
+  try {
+    const result = await actions.run(action, ctx);
+    const ok = result.ok !== false;
+    console.log(`▶ ${label || action?.type} ${ok ? 'ok' : 'failed'} (${Date.now() - started} ms)`);
+    reply({ t: 'result', rid, ok, message: result.message || '', output: result.output, ms: Date.now() - started });
+  } catch (err) {
+    console.log(`▶ ${label || action?.type} error: ${err.message}`);
+    reply({ t: 'result', rid, ok: false, message: err.message });
+  }
+}
+
+// Drop dead connections so the phone reconnects cleanly after Wi-Fi changes.
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) { ws.terminate(); continue; }
+    ws.isAlive = false;
+    ws.ping();
+  }
+}, 20_000).unref();
+
+// ---------------------------------------------------------------- start
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') console.error(`Port ${PORT} is already in use. Is Phone Deck already running?`);
+  else console.error(err);
+  process.exit(1);
+});
+
+server.listen(PORT, '0.0.0.0', async () => {
+  console.log(`Data folder: ${store.dataDir}`);
+  store.getDeck(); // create default deck on first run
+  await printPairing();
+  if (IS_WIN) input.start().catch((e) => console.error('Keyboard helper failed to start:', e.message));
+  if (!args.has('--no-tray')) {
+    tray = createTray({
+      onPair: () => openTarget(`http://localhost:${PORT}/pair`).catch(() => {}),
+      onLog: () => { const f = path.join(store.dataDir, 'agent.log'); require('child_process').spawn('notepad.exe', [f], { detached: true, stdio: 'ignore' }).unref(); },
+      onRestart: () => {
+        if (!hasStartup()) return tray.note('Restart', 'Start Phone Deck again with start.bat (no sign-in start-up file found).');
+        // start again 2 s after this copy has let go of the port
+        require('child_process').spawn('cmd.exe', ['/d', '/c', `timeout /t 2 /nobreak >nul & wscript.exe "${startupFile()}"`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+        shutdown();
+      },
+      onQuit: shutdown,
+    });
+    trayUpdate(); setInterval(trayUpdate, 30000); // Tailscale switched on/off
+  }
+  if (!args.has('--no-open') && store.listClients().length === 0) {
+    openTarget(`http://localhost:${PORT}/pair`).catch(() => {});
+  }
+});
+
+function shutdown() { tray?.stop(); tiles.stop(); stopFocusWatch(); input.stop(); hubMgr.stop(); process.exit(0); }
+// One bad request must not take the whole agent down: log it (to agent.log via the startup script) and keep running.
+process.on('uncaughtException', (err) => console.error(new Date().toISOString(), 'uncaught:', err?.stack || err));
+process.on('unhandledRejection', (err) => console.error(new Date().toISOString(), 'unhandled:', err?.stack || err));
+process.on('exit', (code) => console.error(new Date().toISOString(), 'agent exiting, code', code));
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+module.exports = { server };

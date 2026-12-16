@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0B0E0C">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Phone Deck</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/zones.css">
+</head>
+<body>
+  <!-- ================= 01 Pairing ================= -->
+  <section id="pairScreen" class="screen" hidden>
+    <form id="pairForm" class="pair" autocomplete="off">
+      <div class="pair-meta" id="pairMeta">phone-deck · first run</div>
+      <h1>pair --with-pc<span class="block-cursor"></span></h1>
+      <p class="lead">Open Phone Deck on your Windows PC, then pick it below or scan its code.</p>
+      <section class="pc-list">
+        <div class="sec-row"><div class="sec" id="pcFoundLabel">// wifi · looking for pcs…</div><button type="button" id="rescanBtn" class="icon-only" aria-label="Scan again" data-icon="refresh" data-size="16"></button></div>
+        <div id="pcFound" class="pc-list"></div>
+      </section>
+      <div class="divider"><span></span>or pair manually<span></span></div>
+      <div class="manual">
+        <button type="button" id="scanBtn" class="scan-box" data-icon="qr" data-size="34">scan qr</button>
+        <fieldset class="pin-field">
+          <legend>pin shown on PC</legend>
+          <div class="pin-boxes" id="pinBoxes"><span></span><span></span><span></span><span></span><span></span><span></span>
+            <input id="pinInput" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" aria-label="6-digit PIN">
+          </div>
+          <div class="pin-note" id="pinNote">new pin after each pairing</div>
+        </fieldset>
+      </div>
+      <p id="pairError" class="error" role="alert"></p>
+      <button class="cta" type="submit" id="pairSubmit">connect ⏎</button>
+      <div class="foot-note">not listed? both devices must share a wifi network</div>
+    </form>
+  </section>
+
+  <!-- ================= Main app ================= -->
+  <section id="appScreen" class="screen" hidden>
+    <header class="bar" id="statusBar"><span id="barLeft">[PC] ○ connecting…</span><span id="barRight"></span></header>
+
+    <!-- 02 deck -->
+    <div class="view" id="view-deck">
+      <div class="view-pad">
+        <nav id="tabs" class="tabs" aria-label="Pages"></nav>
+        <div class="hint"><span id="deckHint"></span><button id="editBtn" type="button">edit</button></div>
+        <div id="grid" class="grid"></div>
+        <label class="vol" id="volRow"><span data-icon="volume" data-size="16"></span><input type="range" id="volSlider" min="0" max="100" value="50" aria-label="PC volume"><span class="v" id="volVal">--</span></label>
+        <section id="output" class="output term" aria-label="Last output" hidden>
+          <div class="head"><span id="outputTitle"></span><span class="r" id="outputCwd"></span></div>
+          <button class="x" id="outputClose" aria-label="Close output">✕</button>
+          <div class="body" id="outputText"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 03 live tiles -->
+    <div class="view" id="view-tiles" hidden>
+      <div class="tiles" id="tilesList"></div>
+    </div>
+
+    <!-- macros list (opens 05) -->
+    <div class="view" id="view-macros" hidden>
+      <div class="view-pad">
+        <div class="sec">// macros · tap one to edit its steps</div>
+        <div class="box" id="macroList"></div>
+        <button type="button" class="dashed-btn" id="newMacro" data-icon="plus" data-size="16">new macro</button>
+      </div>
+    </div>
+
+    <!-- 06 profiles -->
+    <div class="view" id="view-profiles" hidden>
+      <div class="view-pad" style="padding: 16px; gap: 14px">
+        <div class="row" style="font-size: 13px"><span>switch page with active app</span><button class="toggle" data-pref="autoSwitch" aria-label="Auto-switch pages"></button></div>
+        <div class="focus-card" id="focusCard">
+          <div class="sec">// focused on <span class="host-name">PC</span> now</div>
+          <div class="big" id="focusNow">—</div>
+          <div class="sm" id="focusSub"></div>
+        </div>
+        <div class="sec">// rules · first match wins</div>
+        <div class="box" id="profileList"></div>
+        <button type="button" class="dashed-btn" id="linkAppBtn" data-icon="link" data-size="16">link running app to page</button>
+        <button type="button" class="row link-row" id="delayRow"><span>switch delay</span><span class="dim" id="delayVal">400 ms</span></button>
+        <div class="row"><span>go back when app closes</span><button class="toggle" data-pref="goBack" aria-label="Go back when app closes"></button></div>
+      </div>
+    </div>
+
+    <!-- 08 settings -->
+    <div class="view" id="view-settings" hidden>
+      <div class="view-pad" style="padding-top: 14px">
+        <div class="sec">// pcs</div>
+        <div class="box" id="pcList"></div>
+
+        <div class="sec">// deck</div>
+        <div class="row"><span>grid</span>
+          <span class="stepper">cols<span><button data-step="cols:-1" aria-label="Fewer columns">−</button><b id="colsVal">4</b><button data-step="cols:1" aria-label="More columns">+</button></span>rows<span><button data-step="rows:-1" aria-label="Fewer rows">−</button><b id="rowsVal">4</b><button data-step="rows:1" aria-label="More rows">+</button></span></span></div>
+        <div class="page-chips" id="pageChips"></div>
+        <div class="note">tap a page to rename it, move it or link apps</div>
+        <div class="row"><span>show labels</span><button class="toggle" data-pref="showLabels" aria-label="Show labels"></button></div>
+        <div class="row"><span>volume slider</span><button class="toggle" data-pref="volume" aria-label="Volume slider"></button></div>
+
+        <div class="sec">// device</div>
+        <div class="row"><span>haptics</span><span style="display: flex; gap: 8px; align-items: center"><span class="val">medium</span><button class="toggle" data-pref="haptics" aria-label="Haptics"></button></span></div>
+        <div class="row"><span>keep screen awake</span><button class="toggle" data-pref="wakeLock" aria-label="Keep screen awake"></button></div>
+        <div class="row"><span>landscape layout</span><button class="toggle" data-pref="landscape" aria-label="Landscape layout"></button></div>
+        <div class="row" id="fullscreenRow"><span>full screen</span><button class="mini-btn" id="fullscreenBtn">toggle</button></div>
+        <div class="row"><span>theme</span><span class="dim">phosphor</span></div>
+
+        <div class="sec">// project on pc</div>
+        <div class="f-row"><span class="f-label">folder</span><input id="projectDir" class="f-input" placeholder="Y:\code\my-app" autocapitalize="off" spellcheck="false"></div>
+        <div class="f-row"><span class="f-label">terminal</span>
+          <select id="terminalSel" class="f-input"><option value="auto">auto (windows terminal if installed)</option><option value="wt">windows terminal</option><option value="cmd">command prompt</option></select></div>
+
+        <div class="sec">// layout file</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+          <button class="btn40" id="importBtn" data-icon="download" data-size="15">import .json</button>
+          <button class="btn40" id="exportBtn" data-icon="upload" data-size="15">export</button>
+        </div>
+        <button class="link-row" id="integrationsRow">integrations · obs <span class="dim">open →</span></button>
+        <div class="sec">// danger</div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+          <button class="btn40 danger" id="resetBtn">reset deck</button>
+          <button class="btn40 danger" id="unpairBtn">unpair phone</button>
+        </div>
+        <div class="note" id="aboutText"></div>
+      </div>
+    </div>
+
+    <nav class="nav" id="bottomNav" aria-label="Main">
+      <button data-view="deck">deck</button>
+      <button data-view="tiles">tiles</button>
+      <button data-view="macros">macros</button>
+      <button data-view="profiles">profiles</button>
+      <button data-view="settings">settings</button>
+    </nav>
+  </section>
+
+  <!-- ================= 04 Button editor ================= -->
+  <section id="editor" class="panel" hidden>
+    <header class="bar"><span id="editorTitle">edit button</span><button id="editorEsc" type="button">esc</button></header>
+    <form id="editorForm" class="panel-body" autocomplete="off">
+      <div class="ed-top">
+        <div class="ed-preview" id="edPreview"></div>
+        <div class="ed-meta" id="editorMeta"></div>
+      </div>
+      <div class="f-row"><span class="f-label">label</span><input name="label" class="f-input" maxlength="40" aria-label="Label"></div>
+      <div class="f-row top"><span class="f-label">icon</span><div class="icons" id="iconGrid"></div></div>
+      <div class="f-row"><span class="f-label">color</span><div class="swatches" id="colorRow"></div></div>
+      <div class="f-row"><span class="f-label">width</span><div class="chips" id="spanChips"><button type="button" class="chip" data-span="1">1 slot</button><button type="button" class="chip" data-span="2">2 slots</button></div></div>
+      <div class="f-row top"><span class="f-label">action</span><div class="chips" id="actionChips"></div></div>
+      <div class="f-box" id="actionFields"></div>
+      <div class="f-row"><span class="f-label">haptic</span><span class="f-text">medium</span><button type="button" class="toggle" id="hapticToggle" aria-label="Haptic feedback"></button></div>
+      <div class="f-row top"><span class="f-label">live</span><div class="chips" id="liveChips"></div></div>
+      <div class="f-box" id="liveFields" hidden></div>
+      <section id="editorLog" class="term ed-log" hidden></section>
+    </form>
+    <footer class="panel-foot">
+      <button type="button" class="btn4 test" id="testBtn" data-icon="play" data-size="16">test</button>
+      <button type="button" class="btn4" id="moveBtn" data-icon="move" data-size="16">move</button>
+      <button type="button" class="btn4 del" id="deleteBtn" data-icon="trash" data-size="16">del</button>
+      <button type="button" class="btn4 save" id="saveBtn">save</button>
+    </footer>
+  </section>
+
+  <!-- ================= 05 Macro builder ================= -->
+  <section id="macroPanel" class="panel" hidden>
+    <header class="bar"><button type="button" id="mbBack">‹ macro: <span id="mbName"></span></button><span id="mbCount"></span></header>
+    <div class="panel-body" style="padding-top: 14px; gap: 8px">
+      <div class="mb-info" id="mbInfo"></div>
+      <div class="steps" id="mbSteps"></div>
+      <div class="sec" style="margin-top: 6px">// add step</div>
+      <div class="add-steps" id="mbAdd"></div>
+      <div class="row" style="margin-top: 6px"><span>stop on first error</span><button type="button" class="toggle" id="mbStop" aria-label="Stop on first error"></button></div>
+      <section class="term" id="mbLog" aria-label="Test run" hidden></section>
+    </div>
+    <footer class="panel-foot two">
+      <button type="button" class="btn4 test" id="mbRun" data-icon="play" data-size="16">run on PC</button>
+      <button type="button" class="btn4 save" id="mbSave">save macro</button>
+    </footer>
+  </section>
+
+  <!-- ================= Page editor ================= -->
+  <dialog id="pageEditor" class="sheet">
+    <form method="dialog" id="pageForm">
+      <h2 id="pageTitle">page</h2>
+      <div class="f-row"><span class="f-label">name</span><input name="name" class="f-input" maxlength="30" required></div>
+      <div class="f-row"><span class="f-label">apps</span><input name="apps" class="f-input" placeholder="Code, WindowsTerminal" autocapitalize="off" spellcheck="false"></div>
+      <p class="help" id="focusHint"></p>
+      <button type="button" class="dashed-btn" id="addFocusedApp">+ add focused app</button>
+      <div class="btns3">
+        <button type="button" class="btn40" id="pageLeft">◀ move</button>
+        <button type="button" class="btn40" id="pageRight">move ▶</button>
+        <button type="button" class="btn40 danger" id="pageDelete">delete</button>
+      </div>
+      <div class="btns">
+        <button type="button" class="btn4" id="pageCancel">cancel</button>
+        <button type="submit" class="btn4 save">save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ================= Link app to page ================= -->
+  <dialog id="linkSheet" class="sheet">
+    <div class="col">
+      <h2 id="linkTitle">link app</h2>
+      <p class="help">The deck switches to this page whenever the app is focused on your PC.</p>
+      <div class="page-chips" id="linkPages"></div>
+      <button type="button" class="btn4" id="linkCancel">cancel</button>
+    </div>
+  </dialog>
+
+  <!-- ================= Import / export ================= -->
+  <dialog id="transfer" class="sheet">
+    <form method="dialog" id="transferForm">
+      <h2 id="transferTitle">deck json</h2>
+      <textarea id="transferText" class="f-input" rows="12" style="font-size: 11px"></textarea>
+      <div class="btns">
+        <button type="button" class="btn4" id="transferCancel">close</button>
+        <button type="submit" class="btn4 save" id="transferApply">apply</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/icons.js"></script>
+  <script src="/app.js"></script>
+  <script src="/zones.js"></script>
+</body>
+</html>

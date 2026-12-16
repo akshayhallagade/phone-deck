@@ -1,0 +1,62 @@
+# One-click setup of Phone Deck on a Windows PC. Run "Setup Phone Deck.cmd" (it calls this).
+#   -Check   only say what would be done; change nothing.
+# Steps: Node.js present? -> packages -> start at sign-in -> "Pair a phone" desktop shortcut
+#        -> firewall rule (asks for admin) -> start Phone Deck and open the pairing page.
+param([switch]$Check)
+$ErrorActionPreference = 'Stop'
+$here = $PSScriptRoot
+$todo = 0
+function Step($text) { Write-Host "`n> $text" -ForegroundColor Green }
+function Info($text) { Write-Host "  $text" }
+function Would($text) { $script:todo++; Write-Host "  $(if ($Check) { 'would: ' } else { '' })$text" -ForegroundColor Yellow }
+
+Step 'Node.js'
+$node = (Get-Command node -ErrorAction SilentlyContinue).Source
+if (-not $node) {
+  Write-Host '  Node.js is not installed. Install it first (then run setup again):' -ForegroundColor Red
+  Write-Host '    winget install OpenJS.NodeJS.LTS'
+  exit 1
+}
+$v = (& node -v).TrimStart('v'); Info "found $v at $node"
+if ([int]$v.Split('.')[0] -lt 20) { Write-Host '  Phone Deck needs Node.js 20 or newer. Update it: winget upgrade OpenJS.NodeJS.LTS' -ForegroundColor Red; exit 1 }
+
+Step 'Packages'
+if (Test-Path (Join-Path $here 'node_modules\ws')) { Info 'already installed' }
+else { Would 'npm install (first run only)'; if (-not $Check) { Push-Location $here; npm install --omit=dev; Pop-Location } }
+
+Step 'Start at sign-in'
+$startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Phone Deck.vbs'
+$vbs = @"
+Set sh = CreateObject("WScript.Shell")
+sh.CurrentDirectory = "$here"
+sh.Run "cmd /c node src\server.js --no-open >> ""%APPDATA%\PhoneDeck\agent.log"" 2>&1", 0, False
+"@
+if ((Test-Path $startup) -and (((Get-Content $startup -Raw) -replace "`r").Trim() -eq ($vbs -replace "`r").Trim())) { Info 'already set up' }
+else { Would "write $startup"; if (-not $Check) { New-Item -ItemType Directory -Force "$env:APPDATA\PhoneDeck" | Out-Null; Set-Content -Path $startup -Value $vbs -Encoding ASCII } }
+
+Step '"Pair a phone" shortcut on the desktop'
+$lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Pair a phone (Phone Deck).url'
+if (Test-Path $lnk) { Info 'already there' }
+else { Would "create $lnk"; if (-not $Check) { Set-Content -Path $lnk -Value "[InternetShortcut]`r`nURL=http://localhost:8765/pair`r`n" -Encoding ASCII } }
+
+Step 'Firewall (lets the phone reach this PC on private networks)'
+$rule = Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue | Where-Object { $_.Program -ieq $node } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Enabled -eq 'True' -and $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' }
+if ($rule) { Info 'node.exe is already allowed' }
+else {
+  Would 'allow node.exe on private networks (Windows will ask for admin)'
+  if (-not $Check) {
+    $cmd = "New-NetFirewallRule -DisplayName 'Phone Deck (node.exe)' -Program '$node' -Direction Inbound -Action Allow -Profile Private"
+    Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '-NoProfile', '-Command', $cmd
+  }
+}
+
+Step 'Tailscale (to use the phone away from home)'
+if (Get-Command tailscale -ErrorAction SilentlyContinue) { Info 'installed' } else { Info 'not installed. Optional: winget install Tailscale.Tailscale, then sign in on the PC and the phone with the same account.' }
+
+Step 'Start Phone Deck'
+$running = try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8765/api/hello).StatusCode -eq 200 } catch { $false }
+if ($running) { Info 'already running (tray icon by the clock)' }
+else { Would 'start it now'; if (-not $Check) { Start-Process wscript.exe -ArgumentList "`"$startup`""; Start-Sleep 5 } }
+if (-not $Check) { Start-Process 'http://localhost:8765/pair' }
+
+Write-Host "`n$(if ($Check) { "check done: $todo thing(s) to do" } else { 'Done. Scan the QR code on the pairing page with the Phone Deck app.' })" -ForegroundColor Green

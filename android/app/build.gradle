@@ -1,0 +1,38 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.phonedeck.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.phonedeck.app'
+        minSdk 24
+        targetSdk 35
+        versionCode 18
+        versionName '0.5.13'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Signed with the debug key so the APK installs without extra setup.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // QR scanning through Google Play services: no camera permission needed.
+    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+}

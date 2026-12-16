@@ -1,0 +1,566 @@
+{
+  "version": 1,
+  "grid": {
+    "cols": 4,
+    "rows": 4
+  },
+  "pages": [
+    {
+      "id": "code",
+      "name": "code",
+      "apps": "Code",
+      "buttons": [
+        {
+          "id": "v1",
+          "group": "run",
+          "label": "dev",
+          "icon": "play",
+          "color": "#4ADE80",
+          "action": {
+            "type": "command",
+            "command": "npm run dev",
+            "cwd": "{projectDir}",
+            "mode": "terminal"
+          }
+        },
+        {
+          "id": "v2",
+          "group": "run",
+          "label": "build",
+          "icon": "zap",
+          "color": "#4ADE80",
+          "action": {
+            "type": "hotkey",
+            "keys": "ctrl+shift+b"
+          }
+        },
+        {
+          "id": "v3",
+          "group": "run",
+          "label": "test",
+          "icon": "flask",
+          "color": "#4ADE80",
+          "action": {
+            "type": "command",
+            "command": "npm test",
+            "cwd": "{projectDir}",
+            "mode": "output"
+          }
+        },
+        {
+          "id": "v4",
+          "group": "run",
+          "label": "debug",
+          "icon": "bug",
+          "color": "#4ADE80",
+          "action": {
+            "type": "hotkey",
+            "keys": "f5"
+          }
+        },
+        {
+          "id": "v5",
+          "group": "edit",
+          "label": "find",
+          "icon": "search",
+          "color": "#67E8F9",
+          "action": {
+            "type": "hotkey",
+            "keys": "ctrl+p"
+          }
+        },
+        {
+          "id": "v6",
+          "group": "edit",
+          "label": "rename",
+          "icon": "edit",
+          "color": "#67E8F9",
+          "action": {
+            "type": "hotkey",
+            "keys": "f2"
+          }
+        },
+        {
+          "id": "v7",
+          "group": "edit",
+          "label": "format",
+          "icon": "code",
+          "color": "#67E8F9",
+          "action": {
+            "type": "hotkey",
+            "keys": "shift+alt+f"
+          }
+        },
+        {
+          "id": "v8",
+          "group": "edit",
+          "label": "comment",
+          "icon": "code",
+          "color": "#67E8F9",
+          "action": {
+            "type": "hotkey",
+            "keys": "ctrl+/"
+          }
+        },
+        {
+          "id": "v9",
+          "group": "panels",
+          "label": "terminal",
+          "icon": "terminal",
+          "color": "#FACC15",
+          "action": {
+            "type": "hotkey",
+            "keys": "ctrl+`"
+          }
+        },
+        {
+          "id": "va",
+          "group": "panels",
+          "label": "problems",
+          "icon": "bug",
+          "color": "#FACC15",
+          "action": {
+            "type": "hotkey",
+            "keys": "ctrl+shift+m"
+          }
+        }
+      ]
+    },
+    {
+      "id": "git",
+      "name": "git",
+      "apps": "WindowsTerminal, cmd, powershell, pwsh",
+      "buttons": [
+        {
+          "id": "vb",
+          "group": "",
+          "label": "git",
+          "icon": "git",
+          "color": "#4ADE80",
+          "action": {
+            "type": "command",
+            "command": "git status",
+            "cwd": "{projectDir}",
+            "mode": "output"
+          },
+          "span": 2,
+          "live": {
+            "type": "git",
+            "cwd": "{projectDir}"
+          }
+        },
+        {
+          "id": "vc",
+          "group": "sync",
+          "label": "pull",
+          "icon": "download",
+          "color": "#4ADE80",
+          "action": {
+            "type": "command",
+            "command": "git pull",
+            "cwd": "{projectDir}",
+            "mode": "output"
+          }
+        },
+        {
+          "id": "vd",
+          "group": "sync",
+          "label": "push",
+          "icon": "upload",
+          "color": "#4ADE80",
+          "action": {
+            "type": "command",
+            "command": "git push",
+            "cwd": "{projectDir}",
+            "mode": "output"
+          }
+        },
+        {
+          "id": "ve",
+          "group": "sync",
+          "label": "fetch",
+          "icon": "refresh",
+          "color": "#4ADE80",
+          "action": {
+            "type": "command",
+            "command": "git fetch --all --prune",
+            "cwd": "{projectDir}",
+            "mode": "output"
+          }
+        },
+        {
+          "id": "vf",
+          "group": "commit",
+          "label": "commit",
+          "icon": "save",
+          "color": "#FACC15",
+          "action": {
+            "type": "macro",
+            "steps": "# save all\nkey ctrl+k s\nwait 300\nrun git add -A\nterminal git commit"
+          }
+        },
+        {
+          "id": "vg",
+          "group": "commit",
+          "label": "amend",
+          "icon": "edit",
+          "color": "#FACC15",
+          "action": {
+            "type": "command",
+            "command": "git commit --amend --no-edit",
+            "cwd": "{projectDir}",
+            "mode": "output"
+          }
+        },
+        {
+          "id": "vh",
+          "group": "commit",
+          "label": "stash",
+          "icon": "box",
+          "color": "#FACC15",
+          "action": {
+            "type": "command",
+            "command": "git stash",
+            "cwd": "{projectDir}",
+            "mode": "output"
+          }
+        },
+        {
+          "id": "vi",
+          "group": "commit",
+          "label": "ship it",
+          "icon": "layers",
+          "color": "#FACC15",
+          "action": {
+            "type": "macro",
+            "stopOnError": true,
+            "steps": "# save all\nkey ctrl+k s\nwait 300\nrun git add -A\nrun git commit -m \"wip\"\nrun git push"
+          }
+        },
+        {
+          "id": "vj",
+          "group": "inspect",
+          "label": "status",
+          "icon": "list",
+          "color": "#67E8F9",
+          "action": {
+            "type": "command",
+            "command": "git status -sb",
+            "cwd": "{projectDir}",
+            "mode": "output"
+          }
+        },
+        {
+          "id": "vk",
+          "group": "inspect",
+          "label": "diff",
+          "icon": "diff",
+          "color": "#67E8F9",
+          "action": {
+            "type": "command",
+            "command": "git diff --stat",
+            "cwd": "{projectDir}",
+            "mode": "output"
+          }
+        },
+        {
+          "id": "vl",
+          "group": "inspect",
+          "label": "log",
+          "icon": "book",
+          "color": "#67E8F9",
+          "action": {
+            "type": "command",
+            "command": "git log --oneline --decorate -15",
+            "cwd": "{projectDir}",
+            "mode": "output"
+          }
+        },
+        {
+          "id": "vm",
+          "group": "inspect",
+          "label": "branches",
+          "icon": "split",
+          "color": "#67E8F9",
+          "action": {
+            "type": "command",
+            "command": "git branch -vv",
+            "cwd": "{projectDir}",
+            "mode": "output"
+          }
+        }
+      ]
+    },
+    {
+      "id": "web",
+      "name": "web",
+      "apps": "chrome, msedge, firefox",
+      "buttons": [
+        {
+          "id": "vn",
+          "group": "",
+          "label": "dev server",
+          "icon": "globe",
+          "color": "#67E8F9",
+          "action": {
+            "type": "url",
+            "url": "http://localhost:5173"
+          },
+          "live": {
+            "type": "http",
+            "url": "http://localhost:5173"
+          }
+        },
+        {
+          "id": "vo",
+          "group": "",
+          "label": "api server",
+          "icon": "zap",
+          "color": "#67E8F9",
+          "action": {
+            "type": "url",
+            "url": "http://localhost:8080"
+          },
+          "live": {
+            "type": "http",
+            "url": "http://localhost:8080"
+          }
+        },
+        {
+          "id": "vp",
+          "group": "page",
+          "label": "reload",
+          "icon": "refresh",
+          "color": "#4ADE80",
+          "action": {
+            "type": "hotkey",
+            "keys": "ctrl+r"
+          }
+        },
+        {
+          "id": "vq",
+          "group": "page",
+          "label": "hard reload",
+          "icon": "refresh",
+          "color": "#4ADE80",
+          "action": {
+            "type": "hotkey",
+            "keys": "ctrl+shift+r"
+          }
+        },
+        {
+          "id": "vr",
+          "group": "page",
+          "label": "devtools",
+          "icon": "bug",
+          "color": "#4ADE80",
+          "action": {
+            "type": "hotkey",
+            "keys": "f12"
+          }
+        },
+        {
+          "id": "vs",
+          "group": "page",
+          "label": "console",
+          "icon": "terminal",
+          "color": "#4ADE80",
+          "action": {
+            "type": "hotkey",
+            "keys": "ctrl+shift+j"
+          }
+        },
+        {
+          "id": "vt",
+          "group": "tabs",
+          "label": "new tab",
+          "icon": "plus",
+          "color": "#67E8F9",
+          "action": {
+            "type": "hotkey",
+            "keys": "ctrl+t"
+          }
+        },
+        {
+          "id": "vu",
+          "group": "tabs",
+          "label": "close tab",
+          "icon": "x",
+          "color": "#67E8F9",
+          "action": {
+            "type": "hotkey",
+            "keys": "ctrl+w"
+          }
+        },
+        {
+          "id": "vv",
+          "group": "tabs",
+          "label": "reopen",
+          "icon": "undo",
+          "color": "#67E8F9",
+          "action": {
+            "type": "hotkey",
+            "keys": "ctrl+shift+t"
+          }
+        },
+        {
+          "id": "vw",
+          "group": "tabs",
+          "label": "back",
+          "icon": "back",
+          "color": "#67E8F9",
+          "action": {
+            "type": "hotkey",
+            "keys": "alt+left"
+          }
+        },
+        {
+          "id": "vx",
+          "group": "links",
+          "label": "github",
+          "icon": "git",
+          "color": "#C084FC",
+          "action": {
+            "type": "url",
+            "url": "https://github.com"
+          }
+        },
+        {
+          "id": "vy",
+          "group": "links",
+          "label": "claude",
+          "icon": "bot",
+          "color": "#C084FC",
+          "action": {
+            "type": "url",
+            "url": "https://claude.ai"
+          }
+        },
+        {
+          "id": "vz",
+          "group": "links",
+          "label": "localhost",
+          "icon": "home",
+          "color": "#C084FC",
+          "action": {
+            "type": "url",
+            "url": "http://localhost:3000"
+          }
+        },
+        {
+          "id": "v10",
+          "group": "links",
+          "label": "address",
+          "icon": "search",
+          "color": "#C084FC",
+          "action": {
+            "type": "hotkey",
+            "keys": "ctrl+l"
+          }
+        }
+      ]
+    },
+    {
+      "id": "media",
+      "name": "media",
+      "apps": "Spotify",
+      "buttons": [
+        {
+          "id": "v11",
+          "group": "quick",
+          "label": "spotify",
+          "icon": "headphones",
+          "color": "#4ADE80",
+          "action": {
+            "type": "launch",
+            "target": "spotify:"
+          }
+        },
+        {
+          "id": "v12",
+          "group": "quick",
+          "label": "mic",
+          "icon": "mic-off",
+          "color": "#F87171",
+          "action": {
+            "type": "hotkey",
+            "keys": "win+alt+k"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sys",
+      "name": "sys",
+      "apps": "",
+      "buttons": [
+        {
+          "id": "v13",
+          "group": "tools",
+          "label": "snip",
+          "icon": "camera",
+          "color": "#67E8F9",
+          "action": {
+            "type": "hotkey",
+            "keys": "win+shift+s"
+          }
+        },
+        {
+          "id": "v14",
+          "group": "tools",
+          "label": "clipboard",
+          "icon": "clipboard",
+          "color": "#67E8F9",
+          "action": {
+            "type": "hotkey",
+            "keys": "win+v"
+          }
+        },
+        {
+          "id": "v15",
+          "group": "tools",
+          "label": "emoji",
+          "icon": "smile",
+          "color": "#67E8F9",
+          "action": {
+            "type": "hotkey",
+            "keys": "win+."
+          }
+        },
+        {
+          "id": "v16",
+          "group": "tools",
+          "label": "explorer",
+          "icon": "folder",
+          "color": "#FACC15",
+          "action": {
+            "type": "hotkey",
+            "keys": "win+e"
+          }
+        },
+        {
+          "id": "v17",
+          "group": "tools",
+          "label": "tasks",
+          "icon": "cpu",
+          "color": "#FACC15",
+          "action": {
+            "type": "hotkey",
+            "keys": "ctrl+shift+esc"
+          }
+        },
+        {
+          "id": "v18",
+          "group": "tools",
+          "label": "lock pc",
+          "icon": "lock",
+          "color": "#F87171",
+          "action": {
+            "type": "hotkey",
+            "keys": "win+l"
+          }
+        }
+      ]
+    }
+  ]
+}

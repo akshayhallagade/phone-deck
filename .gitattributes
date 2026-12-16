@@ -1,0 +1,6 @@
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+gradlew text eol=lf
+*.jar binary
+*.woff2 binary

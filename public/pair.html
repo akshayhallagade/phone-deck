@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phone Deck · Pair a phone</title>
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; min-height: 100vh; background: #0b0f17; color: #e8edf5; font: 15px/1.5 system-ui, "Segoe UI", sans-serif;
+      display: flex; align-items: center; justify-content: center; padding: 32px; box-sizing: border-box; }
+    .card { background: #151b27; border-radius: 24px; padding: 32px; max-width: 760px; width: 100%;
+      display: grid; grid-template-columns: auto 1fr; gap: 32px; align-items: center; }
+    @media (max-width: 700px) { .card { grid-template-columns: 1fr; text-align: center; } }
+    .qr { background: #fff; border-radius: 16px; padding: 10px; width: 280px; height: 280px; margin: auto; }
+    .qr svg { width: 100%; height: 100%; display: block; }
+    h1 { margin: 0 0 6px; font-size: 26px; }
+    .muted { color: #8b97ab; }
+    .pin { font: 700 52px/1 ui-monospace, Consolas, monospace; letter-spacing: 6px; margin: 8px 0 4px; }
+    .url { font-family: ui-monospace, Consolas, monospace; background: #0b0f17; padding: 6px 10px; border-radius: 8px; display: inline-block; }
+    ol { padding-left: 20px; margin: 12px 0; }
+    button { border: 0; background: #1e2636; color: #e8edf5; padding: 8px 14px; border-radius: 10px; font: inherit; cursor: pointer; }
+    button:hover { background: #2b3547; }
+    .devices { grid-column: 1 / -1; border-top: 1px solid #253045; padding-top: 18px; }
+    .device { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; gap: 12px; }
+    select { background: #0b0f17; color: #e8edf5; border: 1px solid #2b3547; border-radius: 8px; padding: 4px 8px; font: inherit; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="qr" id="qr"></div>
+    <div>
+      <h1>Pair your phone</h1>
+      <ol class="muted">
+        <li>Connect your phone to the <b>same Wi-Fi or Tailscale</b> as this PC.</li>
+        <li>In the Phone Deck app, tap <b>scan qr</b> and scan this code (the phone camera would open it in Chrome instead).</li>
+        <li>Enter the PIN.</li>
+      </ol>
+      <div class="muted">PIN</div>
+      <div class="pin" id="pin">––– –––</div>
+      <button id="newPin">New PIN</button>
+      <p class="muted" style="margin-top:16px">Address: <span class="url" id="url"></span></p>
+      <p class="muted" id="addrPick" hidden>Wrong network? Use:
+        <select id="addrSelect"></select></p>
+    </div>
+    <div class="devices" id="apkBox" hidden>
+      <b>Android app</b>
+      <p class="muted">Scan to download the app on your phone: <span class="url" id="apkUrl"></span></p>
+      <div class="qr" id="apkQr" style="width:180px;height:180px;margin:0"></div>
+    </div>
+    <div class="devices">
+      <b>Paired phones</b>
+      <div id="devices" class="muted">None yet.</div>
+      <p class="muted" style="font-size:13px">Settings and buttons are saved in <span id="dataDir"></span></p>
+    </div>
+  </div>
+  <script>
+    let chosen = null;
+    async function load() {
+      const res = await fetch('/api/local/info');
+      const info = await res.json();
+      // Default to the Tailscale address: it works at home and away, while the Wi-Fi one only works at home.
+      const pick = info.addresses.find((a) => a.url === chosen) || info.addresses.find((a) => a.name === "Tailscale");
+      const addr = pick ? pick.url : info.url;
+      document.getElementById('url').textContent = addr;
+      document.getElementById('qr').innerHTML = pick ? pick.qr : info.qr;
+      document.getElementById('pin').textContent = info.pin.slice(0, 3) + ' ' + info.pin.slice(3);
+      document.getElementById('dataDir').textContent = info.dataDir;
+      document.getElementById('apkBox').hidden = !info.apk;
+      if (info.apk) { document.getElementById('apkUrl').textContent = info.apk.url; document.getElementById('apkQr').innerHTML = info.apk.qr; }
+
+      const sel = document.getElementById('addrSelect');
+      document.getElementById('addrPick').hidden = info.addresses.length < 2;
+      if (sel.options.length !== info.addresses.length) {
+        sel.innerHTML = info.addresses.map((a) => `<option value="${a.url}">${a.url} (${a.name})</option>`).join('');
+      }
+      sel.value = addr;
+
+      const list = document.getElementById('devices');
+      list.innerHTML = info.clients.length ? '' : 'None yet.';
+      for (const c of info.clients) {
+        const row = document.createElement('div');
+        row.className = 'device';
+        const seen = c.online ? '<span style="color:#4ADE80">● connected now</span>' : c.lastSeen ? 'last seen ' + new Date(c.lastSeen).toLocaleString() : 'never connected';
+        row.innerHTML = `<span><b style="color:#e8edf5"></b> · ${seen}</span>`;
+        row.querySelector('b').textContent = c.name;
+        const btn = document.createElement('button');
+        btn.textContent = 'Remove';
+        btn.onclick = async () => {
+          if (!confirm('Remove ' + c.name + '? It will need a new PIN.')) return;
+          await fetch('/api/local/revoke', { method: 'POST', body: JSON.stringify({ id: c.id }) });
+          load();
+        };
+        row.append(btn);
+        list.append(row);
+      }
+    }
+    document.getElementById('newPin').onclick = async () => { await fetch('/api/local/new-pin', { method: 'POST' }); load(); };
+    document.getElementById('addrSelect').onchange = (e) => { chosen = e.target.value; load(); };
+    load();
+    setInterval(load, 3000);
+  </script>
+</body>
+</html>
