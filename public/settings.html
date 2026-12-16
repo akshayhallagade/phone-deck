@@ -5,102 +5,210 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Phone Deck</title>
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/pc.css">
   <style>
-    /* pages: the phone's quick-settings tiles */
-    .pages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-    .pg { display: flex; flex-direction: column; gap: 14px; padding: 12px 14px; min-height: 92px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); color: var(--dim); cursor: pointer; text-align: left; transition: .12s; }
-    .pg svg { width: 22px; height: 22px; color: var(--dim); }
-    .pg b { font-weight: 500; }
-    .pg small { display: block; font-size: 11px; color: var(--dim); }
-    .pg.on { border-color: var(--green); background: var(--sel); color: var(--green); }
-    .pg.on svg { color: var(--green); }
-    .pg:active { transform: scale(.98); }
-    pre { margin: 0; height: 300px; overflow: auto; padding: 12px 14px; font: 11px/1.6 'JetBrains Mono', Consolas, monospace; color: var(--dim); white-space: pre-wrap; word-break: break-all; user-select: text; }
-    .probs .item { border-color: #F8717133; }
-    @media (max-width: 820px) { .rail { width: 110px; } .pages { grid-template-columns: repeat(2, 1fr); } }
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f17; --side: #0e131d; --card: #131a26; --card2: #182131; --line: #222c3d; --line2: #2c3850;
+      --text: #e8edf5; --dim: #8b96a8; --faint: #5d6880;
+      --blue: #3b82f6; --violet: #7c3aed; --green: #22c55e; --orange: #ea580c; --red: #f87171; --amber: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; display: flex; overflow: hidden; user-select: none; }
+    ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: #263045; border-radius: 10px; border: 3px solid var(--bg); }
+
+    /* left menu */
+    nav { width: 232px; flex: none; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 22px 14px 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 22px; }
+    .brand img { width: 40px; height: 40px; border-radius: 11px; box-shadow: 0 6px 18px #3b82f633; }
+    .brand b { font: 600 16px "Segoe UI Variable Display", "Segoe UI", sans-serif; display: block; }
+    .brand small { color: var(--faint); font-size: 12px; }
+    nav a { display: flex; align-items: center; gap: 12px; padding: 9px 12px; margin: 1px 0; border-radius: 9px; color: var(--dim); text-decoration: none; position: relative; transition: background .12s, color .12s; }
+    nav a svg { width: 18px; height: 18px; flex: none; }
+    nav a:hover { background: #ffffff08; color: var(--text); }
+    nav a.on { background: #3b82f61a; color: var(--text); }
+    nav a.on::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--blue); }
+    nav a .badge { margin-left: auto; background: var(--red); color: #1a0b0b; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 0 7px; }
+    nav .sp { flex: 1; } [hidden] { display: none !important; }
+    .pairbtn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px; border-radius: 11px; color: #fff; text-decoration: none; font-weight: 600; background: linear-gradient(135deg, var(--blue), var(--violet)); box-shadow: 0 8px 22px #5b5cf033; transition: filter .15s, transform .15s; }
+    .pairbtn:hover { filter: brightness(1.12); } .pairbtn:active { transform: scale(.98); }
+    .pairbtn svg { width: 17px; height: 17px; }
+
+    /* page */
+    main { flex: 1; overflow-y: auto; scroll-behavior: smooth; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 30px 36px 60px; }
+    h1 { font: 600 26px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0 0 4px; }
+    .sub { color: var(--dim); margin: 0 0 22px; }
+    section { scroll-margin-top: 24px; margin-bottom: 30px; }
+    h2 { font: 600 15px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
+    h2 .sp { flex: 1; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+    .item { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-top: 1px solid var(--line); min-height: 62px; }
+    .item:first-child { border-top: 0; }
+    .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+    .ic svg { width: 18px; height: 18px; }
+    .t { flex: 1; min-width: 0; }
+    .t b { font-weight: 600; display: block; }
+    .t span { color: var(--dim); font-size: 12.5px; display: block; }
+    .val { color: var(--dim); font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; user-select: text; }
+    .pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 20px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+    .pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+    .p-green { background: #22c55e1a; color: #4ade80; } .p-dim { background: #ffffff0a; color: var(--dim); } .p-dim i { box-shadow: none; }
+    .p-amber { background: #fbbf241a; color: var(--amber); } .p-red { background: #f871711a; color: var(--red); }
+
+    /* hero */
+    .hero { display: flex; align-items: center; gap: 22px; padding: 22px 24px; margin-bottom: 30px; border-radius: 18px; border: 1px solid var(--line2);
+            background: radial-gradient(120% 140% at 0% 0%, #3b82f622, transparent 55%), radial-gradient(100% 140% at 100% 100%, #7c3aed22, transparent 55%), var(--card); }
+    .phone { width: 58px; height: 58px; border-radius: 16px; display: grid; place-items: center; background: #ffffff0a; flex: none; position: relative; }
+    .phone svg { width: 28px; height: 28px; color: var(--dim); }
+    .hero.ok .phone { background: #22c55e1f; } .hero.ok .phone svg { color: #4ade80; }
+    .hero.ok .phone::after { content: ''; position: absolute; inset: -4px; border-radius: 19px; border: 2px solid #22c55e55; animation: pulse 2.4s ease-out infinite; }
+    @keyframes pulse { from { opacity: 1; transform: scale(.94); } to { opacity: 0; transform: scale(1.12); } }
+    .hero .t b { font: 600 19px "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+    .hero .t span { font-size: 13px; margin-top: 2px; }
+    .stats { display: flex; gap: 10px; }
+    .stat { background: #0b0f1799; border: 1px solid var(--line); border-radius: 12px; padding: 9px 14px; min-width: 92px; }
+    .stat b { display: block; font: 600 16px "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+    .stat span { color: var(--faint); font-size: 11.5px; }
+
+    /* controls */
+    button { border: 1px solid var(--line2); background: var(--card2); color: var(--text); padding: 7px 14px; border-radius: 9px; font: inherit; font-weight: 500; cursor: pointer; transition: background .12s, border-color .12s; }
+    button:hover { background: #1f2a3d; border-color: #3a4866; }
+    button.danger { color: var(--red); } button.danger:hover { border-color: #f8717166; background: #f871710f; }
+    button.ghost { background: none; border-color: transparent; color: var(--dim); padding: 5px 10px; } button.ghost:hover { color: var(--text); background: #ffffff0a; }
+    button.primary { background: var(--blue); border-color: var(--blue); color: #fff; } button.primary:hover { filter: brightness(1.1); }
+    .switch { position: relative; width: 44px; height: 24px; flex: none; }
+    .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .switch span { position: absolute; inset: 0; background: #263045; border: 1px solid #33405a; border-radius: 12px; transition: .18s; cursor: pointer; }
+    .switch span::after { content: ''; position: absolute; left: 4px; top: 4px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); transition: .18s; }
+    .switch input:checked + span { background: var(--blue); border-color: var(--blue); }
+    .switch input:checked + span::after { transform: translateX(20px); background: #fff; }
+    .switch input:disabled + span { opacity: .4; cursor: default; }
+
+    .pages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 16px; }
+    .pg { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); cursor: pointer; transition: .15s; position: relative; }
+    .pg svg { width: 24px; height: 24px; }
+    .pg b { font-weight: 600; text-transform: capitalize; }
+    .pg input { position: absolute; opacity: 0; }
+    .pg .chk { position: absolute; top: 8px; right: 8px; width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid #3a4866; display: grid; place-items: center; }
+    .pg input:checked ~ .chk { background: var(--blue); border-color: var(--blue); }
+    .pg input:checked ~ .chk::after { content: ''; width: 8px; height: 4px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
+    .pg:has(input:not(:checked)) { opacity: .45; border-style: dashed; }
+    .pg:hover { border-color: #3a4866; opacity: 1; }
+    .note { color: var(--faint); font-size: 12.5px; padding: 0 18px 14px; margin: 0; }
+    pre { margin: 0; height: 300px; overflow: auto; background: #070a10; border-radius: 0 0 14px 14px; padding: 14px 18px; font: 11.5px/1.6 "Cascadia Mono", Consolas, monospace; color: #a9b6c9; white-space: pre-wrap; word-break: break-all; user-select: text; }
+    .probs .item { background: #f871710a; }
+
+    /* toast + dialog */
+    .toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 20px); opacity: 0; background: #1c2536; border: 1px solid var(--line2); padding: 9px 18px; border-radius: 22px; box-shadow: 0 12px 30px #0008; transition: .25s; pointer-events: none; display: flex; gap: 8px; align-items: center; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast svg { width: 16px; height: 16px; color: #4ade80; }
+    .dlg { position: fixed; inset: 0; background: #05070bcc; backdrop-filter: blur(4px); display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .15s; z-index: 9; }
+    .dlg.show { opacity: 1; pointer-events: auto; }
+    .dlg .box { width: min(420px, 90vw); background: var(--card); border: 1px solid var(--line2); border-radius: 16px; padding: 22px 22px 18px; box-shadow: 0 30px 60px #000a; transform: scale(.96); transition: transform .15s; }
+    .dlg.show .box { transform: none; }
+    .dlg h3 { margin: 0 0 8px; font: 600 17px "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+    .dlg p { margin: 0 0 20px; color: var(--dim); white-space: pre-line; }
+    .dlg .btns { display: flex; justify-content: flex-end; gap: 8px; }
+    .fade { animation: fade .3s ease; } @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+    @media (max-width: 820px) { nav { width: 72px; } nav a span, .brand div, .pairbtn span { display: none; } nav a { justify-content: center; } .pages { grid-template-columns: repeat(2, 1fr); } .stats { display: none; } }
   </style>
 </head>
 <body>
-<div class="bar" id="bar"><span id="barL">phone deck</span><span id="barR"></span></div>
-<div class="shell">
-  <nav class="rail">
-    <a href="#home" class="on">overview</a>
-    <a href="#problems" id="navProb" hidden>problems<em class="n" id="probN"></em></a>
-    <a href="#connection">network</a>
-    <a href="#pages">pages</a>
-    <a href="#phones">phones</a>
-    <a href="#log">log</a>
-    <div class="sp"></div>
-    <a class="go" href="/pair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 8v6M9 11h6"/></svg>pair</a>
-  </nav>
+<nav>
+  <div class="brand"><img src="/icons/icon.svg" alt=""><div><b>Phone Deck</b><small id="ver">…</small></div></div>
+  <a href="#home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Overview</span></a>
+  <a href="#problems" id="navProb" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg><span>Problems</span><em class="badge" id="probN"></em></a>
+  <a href="#connection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg><span>Connection</span></a>
+  <a href="#pages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Pages</span></a>
+  <a href="#phones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><span>Phones</span></a>
+  <a href="#log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Log</span></a>
+  <div class="sp"></div>
+  <a class="pairbtn" href="/pair"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg><span>Pair a phone</span></a>
+</nav>
 
-  <main id="main"><div class="wrap">
-    <section id="home">
-      <div class="sec">overview</div>
-      <div class="tiles">
-        <div class="tile" id="phoneTile"><small>phone</small><b><span class="dot"></span><span id="phoneT">–</span></b><span id="phoneS"></span></div>
-        <div class="tile"><small>running for</small><b id="uptime">–</b><span id="sup"></span></div>
-        <div class="tile"><small>memory</small><b id="mem">–</b><span>helpers close when idle</span></div>
-        <div class="tile"><small>phone app</small><b id="apk">–</b><span>offered to the phone</span></div>
+<main id="main">
+<div class="wrap">
+  <section id="home">
+    <h1>Overview</h1>
+    <p class="sub">Phone Deck runs in the background and lets your phone control this PC.</p>
+    <div class="hero" id="hero">
+      <div class="phone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></div>
+      <div class="t"><b id="heroT">…</b><span id="heroS"></span></div>
+      <div class="stats">
+        <div class="stat"><b id="uptime">–</b><span>running for</span></div>
+        <div class="stat"><b id="mem">–</b><span>memory</span></div>
       </div>
-      <div class="card">
-        <div class="item">
-          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></div>
-          <div class="t"><b>restart phone deck</b><span>the phone reconnects by itself in a few seconds</span></div>
-          <button class="chip" id="restart">restart</button>
-        </div>
+    </div>
+    <div class="card">
+      <div class="item">
+        <div class="ic" style="background:#22c55e1a;color:#4ade80"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></div>
+        <div class="t"><b>Auto-restart</b><span>Starts again by itself if it ever crashes</span></div>
+        <span id="sup"></span>
       </div>
-    </section>
-
-    <section id="problems" hidden>
-      <div class="sec bad">problems<span class="sp"></span><button class="chip ghost" id="probClear">clear</button></div>
-      <div class="card probs" id="probs"></div>
-      <div class="sec" style="margin-top:8px;text-transform:none;letter-spacing:0">they clear by themselves after 30 quiet minutes · restart often fixes a helper that keeps failing</div>
-    </section>
-
-    <section id="connection">
-      <div class="sec">network</div>
-      <div class="card">
-        <div class="item">
-          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg></div>
-          <div class="t"><b>home wi-fi</b><span>when the phone is on the same wi-fi</span></div>
-          <span class="val" id="wifi"></span>
-        </div>
-        <div class="item">
-          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
-          <div class="t"><b>tailscale</b><span>works from anywhere, over the internet</span></div>
-          <span class="val" id="ts"></span>
-        </div>
-        <div class="item">
-          <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-          <div class="t"><b>tailscale only</b><span>always encrypted, even at home · keep tailscale on on the phone</span></div>
-          <button class="toggle" id="tsOnly"></button>
-        </div>
+      <div class="item">
+        <div class="ic" style="background:#3b82f61a;color:#60a5fa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg></div>
+        <div class="t"><b>Phone app</b><span id="apkS">Newest app this PC can give the phone</span></div>
+        <span class="val" id="apk">–</span>
       </div>
-    </section>
+      <div class="item">
+        <div class="ic" style="background:#ea580c1a;color:#fb923c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M12 7v5l3 2"/></svg></div>
+        <div class="t"><b>Restart Phone Deck</b><span>The phone reconnects by itself in a few seconds</span></div>
+        <button id="restart">Restart</button>
+      </div>
+    </div>
+  </section>
 
-    <section id="pages">
-      <div class="sec">pages on the phone</div>
+  <section id="problems" hidden>
+    <h2 style="color:var(--red)">Problems<span class="sp"></span><button class="ghost" id="probClear">Clear</button></h2>
+    <div class="card probs" id="probs"></div>
+    <p class="note" style="padding:10px 4px 0">They clear by themselves after 30 quiet minutes. Restart often fixes a helper that keeps failing.</p>
+  </section>
+
+  <section id="connection">
+    <h2>Connection</h2>
+    <div class="card">
+      <div class="item">
+        <div class="ic" style="background:#3b82f61a;color:#60a5fa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg></div>
+        <div class="t"><b>Home Wi-Fi</b><span>Used when the phone is on the same Wi-Fi</span></div>
+        <span class="val" id="wifi"></span>
+      </div>
+      <div class="item">
+        <div class="ic" style="background:#7c3aed1f;color:#a78bfa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+        <div class="t"><b>Tailscale</b><span>Works from anywhere, over the internet</span></div>
+        <span class="val" id="ts"></span>
+      </div>
+      <div class="item">
+        <div class="ic" style="background:#22c55e1a;color:#4ade80"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+        <div class="t"><b>Tailscale only</b><span>Always encrypted, even at home. Keep Tailscale on on the phone.</span></div>
+        <label class="switch"><input type="checkbox" id="tsOnly"><span></span></label>
+      </div>
+    </div>
+  </section>
+
+  <section id="pages">
+    <h2>Pages on the phone</h2>
+    <div class="card">
       <div class="pages" id="pagesBox"></div>
-      <div class="sec" style="margin-top:8px;text-transform:none;letter-spacing:0">tap to hide or show a page in the phone's left menu · nothing is deleted</div>
-    </section>
+      <p class="note">Turned-off pages disappear from the phone's left menu. Nothing is deleted.</p>
+    </div>
+  </section>
 
-    <section id="phones">
-      <div class="sec">paired phones</div>
-      <div class="card" id="phoneList"></div>
-    </section>
+  <section id="phones">
+    <h2>Paired phones</h2>
+    <div class="card" id="phoneList"></div>
+  </section>
 
-    <section id="log">
-      <div class="sec">log<span class="sp"></span><button class="chip ghost" id="reload">↻ refresh</button></div>
-      <div class="card"><pre id="logBox">loading…</pre></div>
-      <div class="sec" style="margin-top:8px;text-transform:none;letter-spacing:0">last 150 lines · lines that could hold a pin or token are never shown</div>
-    </section>
-  </div></main>
+  <section id="log">
+    <h2>Log<span class="sp"></span><button class="ghost" id="reload">↻ Refresh</button></h2>
+    <div class="card"><pre id="logBox">loading…</pre></div>
+    <p class="note" style="padding:10px 4px 0">The last 150 lines. Lines that could hold a PIN or token are never shown.</p>
+  </section>
 </div>
+</main>
 
-<div class="toast" id="toast">saved ✓</div>
-<div class="dlg" id="dlg"><div class="box"><h3 id="dlgT"></h3><p id="dlgP"></p><div class="btns"><button class="chip" id="dlgNo">cancel</button><button class="chip go" id="dlgYes">ok</button></div></div></div>
+<div class="toast" id="toast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5L20 7"/></svg><span id="toastT">Saved</span></div>
+<div class="dlg" id="dlg"><div class="box"><h3 id="dlgT"></h3><p id="dlgP"></p><div class="btns"><button id="dlgNo">Cancel</button><button class="primary" id="dlgYes">OK</button></div></div></div>
 
 <script>
   const $ = (id) => document.getElementById(id);
@@ -112,18 +220,20 @@
     display: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
     quick: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
     sys: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
-    docker: '<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',
+    docker: '<path d="M3 13h18a7 7 0 0 1-7 7H9a6 6 0 0 1-6-7z"/><path d="M6 13V10h3v3M9 10V7h3v6M12 10h3v3"/>',
   };
+  const COLORS = ['#60a5fa', '#a78bfa', '#4ade80', '#fb923c', '#60a5fa', '#a78bfa', '#4ade80', '#fb923c'];
   const svg = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">' + p + '</svg>';
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   let S = null; let pagesKey = null;
   const ago = (s) => s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : s < 86400 ? (s / 3600).toFixed(1) + ' h' : (s / 86400).toFixed(1) + ' d';
-  const toast = (t = 'saved ✓') => { $('toast').textContent = t; $('toast').classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('show'), 1600); };
-  const ask = (title, text, yes = 'ok', danger = false) => new Promise((res) => {
+  const toast = (t = 'Saved') => { $('toastT').textContent = t; $('toast').classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('show'), 1600); };
+  // our own confirm box (looks like the app, not like a browser)
+  const ask = (title, text, yes = 'OK', danger = false) => new Promise((res) => {
     $('dlgT').textContent = title; $('dlgP').textContent = text; $('dlgYes').textContent = yes;
-    $('dlgYes').className = 'chip ' + (danger ? 'red' : 'go');
+    $('dlgYes').style.background = danger ? '#dc2626' : ''; $('dlgYes').style.borderColor = danger ? '#dc2626' : '';
     $('dlg').classList.add('show');
-    const done = (v) => { $('dlg').classList.remove('show'); document.onkeydown = null; res(v); };
+    const done = (v) => { $('dlg').classList.remove('show'); res(v); };
     $('dlgYes').onclick = () => done(true); $('dlgNo').onclick = () => done(false);
     $('dlg').onclick = (e) => { if (e.target === $('dlg')) done(false); };
     document.onkeydown = (e) => { if (e.key === 'Escape') done(false); if (e.key === 'Enter') done(true); };
@@ -132,53 +242,50 @@
 
   async function load() {
     S = await (await fetch('/api/local/status')).json();
-    const on = S.phones.filter((p) => p.online);
-    // status bar
-    $('bar').className = 'bar' + (S.problems.length ? ' bad' : on.length ? '' : ' off');
-    $('barL').textContent = S.problems.length ? '⚠ ' + S.problems.length + ' problem' + (S.problems.length > 1 ? 's' : '') : on.length ? '● ' + on.map((p) => p.name).join(', ') + ' connected' : '○ no phone connected';
-    $('barR').textContent = 'phone deck v' + S.version + ' · ' + S.host;
+    $('ver').textContent = 'v' + S.version + ' · ' + S.host;
     // problems
     $('problems').hidden = $('navProb').hidden = !S.problems.length;
     $('probN').textContent = S.problems.length;
-    $('probs').innerHTML = S.problems.map((p) => '<div class="item"><div class="ic bad">' + svg('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>') + '</div><div class="t"><b>' + esc(p.text) + '</b><span>' + p.count + '× in the last 10 minutes</span></div></div>').join('');
-    // overview tiles
-    $('phoneTile').classList.toggle('on', !!on.length);
-    $('phoneT').textContent = on.length ? on[0].name : 'offline';
-    $('phoneS').textContent = on.length ? 'connected now' : S.phones.length ? 'open phone deck on the phone' : 'pair a phone to start';
+    $('probs').innerHTML = S.problems.map((p) => '<div class="item"><div class="ic" style="background:#f871711a;color:var(--red)">' + svg('<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>') + '</div><div class="t"><b>' + esc(p.text) + '</b><span>' + p.count + '× in the last 10 minutes</span></div></div>').join('');
+    // hero
+    const on = S.phones.filter((p) => p.online);
+    $('hero').classList.toggle('ok', !!on.length);
+    $('heroT').textContent = on.length ? on.map((p) => p.name).join(', ') + ' is connected' : 'No phone connected';
+    $('heroS').textContent = on.length ? 'Everything is working. You can close this window: Phone Deck keeps running.' : S.phones.length ? 'Open Phone Deck on your phone to connect.' : 'Click "Pair a phone" to get started.';
     $('uptime').textContent = ago(S.uptime);
-    $('sup').innerHTML = S.supervised ? '<span class="ok">auto-restart on</span>' : '<span class="warn">auto-restart off</span>';
     $('mem').textContent = S.memMB + ' MB';
-    // network
-    $('wifi').innerHTML = S.wifi ? esc(S.wifi + ':' + S.port) : '<span class="dim">not on wi-fi</span>';
-    $('ts').innerHTML = S.tailscale ? esc(S.tailscale + ':' + S.port) : '<span class="warn">off on this pc</span>';
-    $('tsOnly').classList.toggle('on', S.tailscaleOnly); $('tsOnly').disabled = !S.tailscale && !S.tailscaleOnly;
-    // pages (redrawn only when they change)
+    $('sup').innerHTML = S.supervised ? '<span class="pill p-green"><i></i>On</span>' : '<span class="pill p-amber"><i></i>Off</span>';
+    // connection
+    $('wifi').innerHTML = S.wifi ? esc(S.wifi + ':' + S.port) : '<span class="pill p-dim"><i></i>not on Wi-Fi</span>';
+    $('ts').innerHTML = S.tailscale ? esc(S.tailscale + ':' + S.port) : '<span class="pill p-amber"><i></i>off on this PC</span>';
+    $('tsOnly').checked = S.tailscaleOnly; $('tsOnly').disabled = !S.tailscale && !S.tailscaleOnly;
+    // pages (redrawn only when they change, so a click never flickers)
     const key = S.hiddenZones.join();
     if (key !== pagesKey) {
       pagesKey = key;
       $('pagesBox').innerHTML = '';
-      for (const p of Object.keys(PAGES)) {
-        const shown = !S.hiddenZones.includes(p);
-        const b = document.createElement('button'); b.className = 'pg' + (shown ? ' on' : '');
-        b.innerHTML = svg(PAGES[p]) + '<div><b>' + p + '</b><small>' + (shown ? 'shown' : 'hidden') + '</small></div>';
-        b.onclick = () => {
-          const hidden = Object.keys(PAGES).filter((x) => x === p ? shown : S.hiddenZones.includes(x));
-          if (hidden.length === Object.keys(PAGES).length) return toast('keep at least one page');
+      Object.keys(PAGES).forEach((p, i) => {
+        const l = document.createElement('label'); l.className = 'pg';
+        l.innerHTML = '<input type="checkbox"><span class="chk"></span><span style="color:' + COLORS[i] + '">' + svg(PAGES[p]) + '</span><b>' + p + '</b>';
+        const c = l.querySelector('input'); c.checked = !S.hiddenZones.includes(p);
+        c.onchange = () => {
+          const hidden = Object.keys(PAGES).filter((x) => x === p ? !c.checked : S.hiddenZones.includes(x));
+          if (hidden.length === Object.keys(PAGES).length) { c.checked = true; return toast('Keep at least one page'); }
           save({ hiddenZones: hidden });
         };
-        $('pagesBox').append(b);
-      }
+        $('pagesBox').append(l);
+      });
     }
     // phones
-    $('phoneList').innerHTML = S.phones.length ? '' : '<div class="item"><div class="t"><b>no phones yet</b><span>use "pair" at the bottom left</span></div></div>';
+    $('phoneList').innerHTML = S.phones.length ? '' : '<div class="item"><div class="t"><b>No phones yet</b><span>Click "Pair a phone" to add one.</span></div></div>';
     for (const c of S.phones) {
       const r = document.createElement('div'); r.className = 'item';
-      r.innerHTML = '<div class="ic' + (c.online ? ' ok' : ' dim') + '">' + svg('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>') + '</div>'
-        + '<div class="t"><b>' + esc(c.name) + '</b><span>' + (c.online ? '<span class="ok">● connected now</span>' : c.lastSeen ? 'last seen ' + new Date(c.lastSeen).toLocaleString() : 'never connected') + '</span></div>'
-        + '<button class="chip red">remove</button>';
+      r.innerHTML = '<div class="ic" style="background:' + (c.online ? '#22c55e1a;color:#4ade80' : '#ffffff0a;color:var(--dim)') + '">' + svg('<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>') + '</div>'
+        + '<div class="t"><b>' + esc(c.name) + '</b><span>' + (c.online ? 'Connected now' : c.lastSeen ? 'Last seen ' + new Date(c.lastSeen).toLocaleString() : 'Never connected') + '</span></div>'
+        + (c.online ? '<span class="pill p-green"><i></i>Online</span>' : '') + '<button class="danger">Remove</button>';
       r.querySelector('button').onclick = async () => {
-        if (!await ask('remove ' + c.name + '?', 'it will need to pair again with a new pin.', 'remove', true)) return;
-        await fetch('/api/local/revoke', { method: 'POST', body: JSON.stringify({ id: c.id }) }); toast('removed'); load();
+        if (!await ask('Remove ' + c.name + '?', 'It will need to pair again with a new PIN.', 'Remove', true)) return;
+        await fetch('/api/local/revoke', { method: 'POST', body: JSON.stringify({ id: c.id }) }); toast('Removed'); load();
       };
       $('phoneList').append(r);
     }
@@ -191,29 +298,28 @@
     const d = await (await fetch('/api/local/log')).json();
     const pre = $('logBox'); pre.textContent = d.lines.join('\n') || '(empty)'; pre.scrollTop = pre.scrollHeight;
   }
-  $('tsOnly').onclick = async () => {
-    const want = !S.tailscaleOnly;
-    if (want && !await ask('tailscale only?', 'the phone will connect only through tailscale, also at home.\nif tailscale is off on the phone, it can\'t connect until you turn it on (or switch this off here).', 'turn on')) return;
-    save({ tailscaleOnly: want });
+  $('tsOnly').onchange = async (e) => {
+    if (e.target.checked && !await ask('Use Tailscale only?', 'The phone will connect only through Tailscale, also at home.\nIf Tailscale is off on the phone, it can\'t connect until you turn it on (or switch this off here).', 'Turn on')) { e.target.checked = false; return; }
+    save({ tailscaleOnly: e.target.checked });
   };
   $('restart').onclick = async () => {
-    if (!await ask('restart phone deck?', 'the phone reconnects by itself in a few seconds.', 'restart')) return;
+    if (!await ask('Restart Phone Deck?', 'The phone reconnects by itself in a few seconds.', 'Restart')) return;
     const r = await fetch('/api/local/restart', { method: 'POST' }).then((x) => x.json()).catch(() => ({}));
-    if (r.error) return ask('couldn\'t restart', r.error);
-    document.body.style.opacity = .4; setTimeout(() => location.reload(), 6000);
+    if (r.error) return ask('Couldn\'t restart', r.error);
+    document.body.style.transition = 'opacity .3s'; document.body.style.opacity = .4; setTimeout(() => location.reload(), 6000);
   };
   $('reload').onclick = loadLog;
-  $('probClear').onclick = async () => { await fetch('/api/local/problems/clear', { method: 'POST' }); toast('cleared'); load(); };
-  // rail: highlight the section in view
-  const links = [...document.querySelectorAll('.rail a[href^="#"]')];
+  $('probClear').onclick = async () => { await fetch('/api/local/problems/clear', { method: 'POST' }); toast('Cleared'); load(); };
+  // left menu: highlight the section in view
+  const links = [...document.querySelectorAll('nav a[href^="#"]')];
   $('main').addEventListener('scroll', () => {
     let cur = 'home';
-    for (const a of links) { const s = $(a.hash.slice(1)); if (!s.hidden && s.getBoundingClientRect().top < 140) cur = s.id; }
+    for (const a of links) { const s = $(a.hash.slice(1)); if (!s.hidden && s.getBoundingClientRect().top < 160) cur = s.id; }
     links.forEach((a) => a.classList.toggle('on', a.hash === '#' + cur));
   });
   links.forEach((a) => a.onclick = (e) => { e.preventDefault(); $(a.hash.slice(1)).scrollIntoView(); });
   document.addEventListener('contextmenu', (e) => { if (!e.target.closest('pre, .val')) e.preventDefault(); });
-  if (location.hash) setTimeout(() => $(location.hash.slice(1))?.scrollIntoView(), 300);
+  document.querySelector('.wrap').classList.add('fade');
   load(); loadLog(); loadApk(); setInterval(load, 5000);
 </script>
 </body>

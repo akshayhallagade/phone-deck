@@ -5,80 +5,124 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Phone Deck · Pair a phone</title>
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/pc.css">
   <style>
-    main { display: flex; justify-content: center; }
-    .wrap { width: 100%; max-width: 940px; padding: 18px 22px 30px; }
-    .grid { display: grid; grid-template-columns: 320px 1fr; gap: 12px; }
-    .qrcard { padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
-    .qr { width: 270px; height: 270px; background: #fff; border-radius: 10px; padding: 10px; position: relative; }
+    :root { color-scheme: dark; --bg: #0b0f17; --card: #131a26; --card2: #182131; --line: #222c3d; --line2: #2c3850; --text: #e8edf5; --dim: #8b96a8; --faint: #5d6880;
+            --blue: #3b82f6; --violet: #7c3aed; --green: #22c55e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(70% 60% at 15% 0%, #3b82f614, transparent), radial-gradient(60% 60% at 100% 100%, #7c3aed14, transparent), var(--bg);
+           color: var(--text); font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+    .top { display: flex; align-items: center; gap: 12px; padding: 18px 28px; }
+    .top a { color: var(--dim); text-decoration: none; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; }
+    .top a:hover { color: var(--text); background: #ffffff0a; }
+    .top svg { width: 16px; height: 16px; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 4px 28px 40px; }
+    h1 { font: 600 28px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0 0 4px; text-align: center; }
+    .sub { color: var(--dim); text-align: center; margin: 0 0 28px; }
+
+    /* steps */
+    .steps { display: flex; justify-content: center; gap: 8px; margin-bottom: 22px; }
+    .step { display: flex; align-items: center; gap: 9px; color: var(--faint); font-weight: 500; }
+    .step i { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line2); display: grid; place-items: center; font-style: normal; font-size: 12.5px; font-weight: 700; }
+    .step.on { color: var(--text); } .step.on i { background: linear-gradient(135deg, var(--blue), var(--violet)); border-color: transparent; color: #fff; }
+    .step.done { color: var(--dim); } .step.done i { background: #22c55e22; border-color: #22c55e66; color: #4ade80; }
+    .bar { width: 46px; height: 1.5px; background: var(--line2); align-self: center; }
+
+    .main { display: grid; grid-template-columns: 330px 1fr; gap: 0; background: var(--card); border: 1px solid var(--line2); border-radius: 20px; overflow: hidden; box-shadow: 0 30px 60px #0006; }
+    .left { padding: 28px; background: linear-gradient(160deg, #1a2436, #131a26); display: flex; flex-direction: column; align-items: center; gap: 16px; border-right: 1px solid var(--line); }
+    .qr { width: 260px; height: 260px; background: #fff; border-radius: 18px; padding: 12px; box-shadow: 0 0 0 6px #ffffff0d, 0 18px 40px #0008; position: relative; }
     .qr svg { width: 100%; height: 100%; display: block; }
-    .qr::after { content: ''; position: absolute; left: 10px; right: 10px; top: 12px; height: 2px; background: var(--green); box-shadow: 0 0 10px var(--green); animation: scan 2.6s ease-in-out infinite; opacity: .7; }
-    @keyframes scan { 0%, 100% { top: 12px; } 50% { top: calc(100% - 14px); } }
-    .hint { color: var(--dim); font-size: 11.5px; text-align: center; }
-    .hint b { color: var(--cyan); font-weight: 500; }
+    .qr::after { content: ''; position: absolute; left: 12px; right: 12px; top: 12px; height: 2px; background: linear-gradient(90deg, transparent, var(--blue), transparent); box-shadow: 0 0 12px var(--blue); animation: scan 2.6s ease-in-out infinite; opacity: .8; }
+    @keyframes scan { 0%, 100% { top: 14px; } 50% { top: calc(100% - 16px); } }
+    .hint { color: var(--dim); font-size: 12.5px; text-align: center; max-width: 260px; }
     .nets { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-    .addr { font-size: 11.5px; color: var(--cyan); user-select: text; }
-    .right { display: flex; flex-direction: column; gap: 12px; }
-    .how { padding: 6px 0; }
-    .how .item { min-height: 52px; }
-    .how .num { width: 24px; height: 24px; border-radius: 4px; border: 1px solid var(--line); display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--dim); flex: none; }
-    .pinbox { padding: 14px 16px; }
-    .digits { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
-    .digits b { width: 52px; height: 64px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); display: grid; place-items: center; font-size: 32px; font-weight: 700; color: var(--green); }
+    .net { border: 1px solid var(--line2); background: #0b0f1788; color: var(--dim); padding: 5px 12px; border-radius: 20px; font: inherit; font-size: 12.5px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .net:hover { color: var(--text); }
+    .net.on { color: var(--text); border-color: var(--blue); background: #3b82f61f; }
+    .net small { color: #4ade80; font-size: 11px; }
+    .addr { font: 12px "Cascadia Mono", Consolas, monospace; color: var(--faint); user-select: text; }
+
+    .right { padding: 28px 32px; display: flex; flex-direction: column; }
+    .how { list-style: none; padding: 0; margin: 0 0 24px; counter-reset: n; }
+    .how li { display: flex; gap: 14px; padding: 9px 0; counter-increment: n; }
+    .how li::before { content: counter(n); flex: none; width: 24px; height: 24px; border-radius: 8px; background: var(--card2); border: 1px solid var(--line2); display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--dim); }
+    .how b { color: var(--text); font-weight: 600; }
+    .how span { color: var(--dim); }
+    .pinbox { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+    .pinlabel { display: flex; align-items: center; color: var(--dim); font-size: 12.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 12px; }
+    .pinlabel .sp { flex: 1; }
+    .digits { display: flex; gap: 8px; align-items: center; }
+    .digits b { width: 50px; height: 62px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line2); display: grid; place-items: center; font: 600 32px "Cascadia Mono", Consolas, monospace; color: #fff; }
     .digits .gap { width: 10px; }
-    .digits.flash b { animation: flash .5s ease; } @keyframes flash { 40% { border-color: var(--green); background: var(--sel); } }
-    .apk { padding: 12px 14px; display: flex; gap: 14px; align-items: center; }
-    .apk .qr2 { width: 84px; height: 84px; background: #fff; border-radius: 8px; padding: 5px; flex: none; }
+    .digits.flash b { animation: flash .5s ease; } @keyframes flash { 40% { border-color: var(--blue); background: #3b82f62a; } }
+    button { border: 1px solid var(--line2); background: var(--card2); color: var(--text); padding: 6px 12px; border-radius: 9px; font: inherit; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    button:hover { background: #1f2a3d; border-color: #3a4866; }
+    button svg { width: 14px; height: 14px; }
+    .apk { margin-top: auto; padding-top: 22px; display: flex; gap: 16px; align-items: center; }
+    .apk .qr2 { width: 92px; height: 92px; background: #fff; border-radius: 12px; padding: 6px; flex: none; }
     .apk .qr2 svg { width: 100%; height: 100%; display: block; }
+    .apk b { display: block; font-weight: 600; }
+    .apk span { color: var(--dim); font-size: 12.5px; }
+    .foot { text-align: center; color: var(--faint); font-size: 12.5px; margin-top: 18px; }
+    .foot a { color: var(--dim); }
+
     /* paired! */
-    .done { position: fixed; inset: 34px 0 0; background: var(--bg); display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 10; }
+    .done { position: fixed; inset: 0; z-index: 10; background: #0b0f17f2; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .3s; }
     .done.show { opacity: 1; pointer-events: auto; }
     .done .c { text-align: center; }
-    .tick { width: 84px; height: 84px; border-radius: 12px; border: 1px solid var(--green); background: var(--sel); display: grid; place-items: center; margin: 0 auto 18px; }
-    .tick svg { width: 40px; height: 40px; color: var(--green); stroke-dasharray: 30; stroke-dashoffset: 30; }
+    .tick { width: 96px; height: 96px; border-radius: 50%; background: #22c55e22; display: grid; place-items: center; margin: 0 auto 20px; box-shadow: 0 0 0 10px #22c55e0f; }
+    .tick svg { width: 46px; height: 46px; color: #4ade80; stroke-dasharray: 30; stroke-dashoffset: 30; }
     .done.show .tick svg { animation: draw .5s .2s ease forwards; } @keyframes draw { to { stroke-dashoffset: 0; } }
-    .done h2 { font-size: 18px; margin: 0 0 6px; color: var(--green); }
-    .done p { color: var(--dim); margin: 0 0 20px; font-size: 12px; }
-    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+    .done h2 { font: 600 26px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0 0 6px; }
+    .done p { color: var(--dim); margin: 0 0 22px; }
+    .primary { background: linear-gradient(135deg, var(--blue), var(--violet)); border: 0; color: #fff; padding: 10px 20px; font-weight: 600; }
+    .primary:hover { filter: brightness(1.12); }
+    @media (max-width: 760px) { .main { grid-template-columns: 1fr; } .left { border-right: 0; border-bottom: 1px solid var(--line); } .steps .bar, .step span { display: none; } }
   </style>
 </head>
 <body>
-  <div class="bar"><a href="/settings">‹ settings</a><span>pair a phone · once per phone, about 20 s</span></div>
-  <main><div class="wrap">
-    <div class="grid">
-      <div class="card qrcard">
-        <div class="sec" style="align-self:flex-start;margin:0">scan</div>
+  <div class="top"><a href="/settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>Settings</a></div>
+  <div class="wrap">
+    <h1>Pair a phone</h1>
+    <p class="sub">Takes about 20 seconds. You only do this once per phone.</p>
+
+    <div class="steps">
+      <div class="step" id="s1"><i>1</i><span>Get the app</span></div><div class="bar"></div>
+      <div class="step on" id="s2"><i>2</i><span>Scan</span></div><div class="bar"></div>
+      <div class="step" id="s3"><i>3</i><span>Enter PIN</span></div>
+    </div>
+
+    <div class="main">
+      <div class="left">
         <div class="qr" id="qr"></div>
-        <div class="hint">use <b>scan qr</b> inside the phone deck app, not the phone camera</div>
+        <div class="hint">Scan with <b>scan qr</b> inside the Phone Deck app, not the phone camera.</div>
         <div class="nets" id="nets"></div>
         <div class="addr" id="url"></div>
       </div>
       <div class="right">
-        <div class="card how">
-          <div class="item"><span class="num">1</span><div class="t"><b>open phone deck on your phone</b><span>phone on the same wi-fi as this pc, or tailscale on</span></div></div>
-          <div class="item"><span class="num">2</span><div class="t"><b>tap "scan qr" and scan the code</b><span>or type the address under the code</span></div></div>
-          <div class="item"><span class="num">3</span><div class="t"><b>type the pin on the phone</b><span>it works once, for one phone</span></div></div>
-        </div>
-        <div class="card pinbox">
-          <div class="sec" style="margin:0">pin<span class="sp"></span><button class="chip" id="newPin">↻ new pin</button></div>
+        <ol class="how">
+          <li><div><b>Open Phone Deck on your phone</b><br><span>Phone on the same Wi-Fi as this PC, or Tailscale switched on.</span></div></li>
+          <li><div><b>Tap "scan qr" and scan the code</b><br><span>Or type the address under the code.</span></div></li>
+          <li><div><b>Type this PIN on the phone</b><br><span>It works once, for one phone.</span></div></li>
+        </ol>
+        <div class="pinbox">
+          <div class="pinlabel">PIN<span class="sp"></span><button id="newPin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>New PIN</button></div>
           <div class="digits" id="pin"></div>
         </div>
-        <div class="card apk" id="apkBox" hidden>
+        <div class="apk" id="apkBox" hidden>
           <div class="qr2" id="apkQr"></div>
-          <div class="t"><b>no app yet?</b><span>scan this with the phone's camera to download phone deck for android, then install it</span></div>
+          <div><b>No app yet?</b><span>Scan this with the phone's camera to download Phone Deck for Android, then install it.</span></div>
         </div>
-        <div class="sec" id="foot" style="text-transform:none;letter-spacing:0"></div>
       </div>
     </div>
-  </div></main>
+    <div class="foot" id="foot"></div>
+  </div>
 
   <div class="done" id="done"><div class="c">
     <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-    <h2 id="doneT">paired!</h2>
-    <p>your phone can now control this pc · at home, and anywhere with tailscale</p>
-    <button class="chip go" onclick="location.href='/settings'">done</button>
-    <button class="chip" onclick="document.getElementById('done').classList.remove('show')" style="margin-left:8px">pair another</button>
+    <h2 id="doneT">Paired!</h2>
+    <p>Your phone can now control this PC, at home and (with Tailscale) anywhere.</p>
+    <button class="primary" onclick="location.href='/settings'">Done</button>
+    <button onclick="document.getElementById('done').classList.remove('show')" style="margin-left:8px">Pair another</button>
   </div></div>
 
   <script>
@@ -88,15 +132,17 @@
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     async function load() {
       const info = await (await fetch('/api/local/info')).json();
-      // networks the phone can really use (virtual adapters for WSL/Docker are hidden); Tailscale first, it works anywhere
+      // networks the phone can really use (virtual adapters for WSL/Docker are hidden)
       let nets = info.addresses.filter((a) => !VIRTUAL.test(a.name));
       if (!nets.length) nets = info.addresses;
+      // Tailscale first: it works at home and away
       nets.sort((a, b) => (b.name === 'Tailscale') - (a.name === 'Tailscale'));
       const pick = nets.find((a) => a.url === chosen) || nets[0];
       $('qr').innerHTML = pick ? pick.qr : info.qr;
       $('url').textContent = pick ? pick.url : info.url;
-      $('nets').innerHTML = nets.length > 1 ? nets.map((a) => '<button class="chip' + (a === pick ? ' on' : '') + '" data-u="' + esc(a.url) + '">' + esc(a.name === 'Wi-Fi' ? 'home wi-fi' : a.name.toLowerCase()) + (a.name === 'Tailscale' ? ' · anywhere' : '') + '</button>').join('') : '';
-      document.querySelectorAll('#nets .chip').forEach((b) => b.onclick = () => { chosen = b.dataset.u; load(); });
+      $('nets').innerHTML = nets.length > 1 ? nets.map((a) => '<button class="net' + (a === pick ? ' on' : '') + '" data-u="' + esc(a.url) + '">' + esc(a.name === 'Wi-Fi' ? 'Home Wi-Fi' : a.name) + (a.name === 'Tailscale' ? ' <small>works anywhere</small>' : '') + '</button>').join('') : '';
+      document.querySelectorAll('.net').forEach((b) => b.onclick = () => { chosen = b.dataset.u; load(); });
+      // PIN as digit boxes
       if (info.pin !== lastPin) {
         $('pin').innerHTML = [...info.pin].map((d, i) => (i === 3 ? '<span class="gap"></span>' : '') + '<b>' + d + '</b>').join('');
         if (lastPin) { $('pin').classList.remove('flash'); void $('pin').offsetWidth; $('pin').classList.add('flash'); }
@@ -105,13 +151,14 @@
       $('apkBox').hidden = !info.apk;
       if (info.apk) $('apkQr').innerHTML = info.apk.qr;
       const n = info.clients.length;
-      $('foot').innerHTML = n ? n + ' phone' + (n > 1 ? 's' : '') + ' already paired · <a href="/settings#phones" style="color:var(--cyan)">manage</a>' : '';
-      // a new phone appeared: say so
+      $('foot').innerHTML = n ? n + ' phone' + (n > 1 ? 's' : '') + ' already paired · <a href="/settings#phones">manage</a>' : '';
+      // a new phone appeared: celebrate
       const ids = info.clients.map((c) => c.id);
       if (known && ids.some((id) => !known.includes(id))) {
         const c = info.clients.find((x) => !known.includes(x.id));
-        $('doneT').textContent = (c?.name || 'phone') + ' is paired!';
+        $('doneT').textContent = (c?.name || 'Phone') + ' is paired!';
         $('done').classList.add('show');
+        ['s1', 's2', 's3'].forEach((s) => { $(s).className = 'step done'; });
       }
       known = ids;
     }
