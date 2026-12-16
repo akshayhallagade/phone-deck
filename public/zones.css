@@ -1015,14 +1015,3 @@ button.wrow:active { border-color: var(--green); }
 .sf-b { flex: none; display: flex; align-items: center; gap: 6px; background: none; border: 1px solid var(--line); border-radius: 8px; color: var(--dim); font: inherit; font-size: 11px; padding: 6px 9px; }
 .sf-b:first-child { color: var(--green); border-color: #4ADE8055; }
 .sf-v { margin-left: auto; flex: none; font-size: 10px; color: var(--dim); padding-right: 4px; }
-/* start button: a framed square, like a real button */
-.zrail .zstart { border-top: 0; border-left: 0; padding: 6px 8px; }
-.zrail .zstart svg { box-sizing: content-box; padding: 8px; border: 1px solid #67E8F955; border-radius: 10px; background: #67E8F90d; }
-.zrail .zstart.on { background: var(--bg); } .zrail .zstart.on svg { border-color: var(--green); background: #4ADE801a; }
-/* start button: the whole corner cell is the framed button (not just the icon) */
-.zrail .zstart { flex: 0 0 60px; margin: 4px 6px; padding: 0; border: 1px solid #67E8F955; border-radius: 10px; background: #67E8F90d; }
-.zrail .zstart svg { padding: 0; border: 0; background: none; }
-.zrail .zstart.on { border-color: var(--green); background: #4ADE801a; }
-/* start button (B): a sharp square tile filling the whole corner, edge to edge */
-.zrail .zstart { flex: 0 0 64px; margin: 0; border-radius: 0; border: 1px solid #67E8F977; background: #67E8F914; }
-.zrail .zstart.on { border-color: var(--green); background: #4ADE8022; }
