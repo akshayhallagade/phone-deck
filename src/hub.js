@@ -643,6 +643,7 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
     if (/^dev(state|run)$/.test(m.op)) return dev.op(m);
     if (m.op === 'pcnow') return watch.now();
     if (m.op === 'sharestop') return watch.stopShare();
+    if (m.op === 'gamesnap') { for (const c of parseShortcut('win+printscreen')) await input.combo(c); return { ok: true }; } // Windows saves it in Pictures\Screenshots
     if (m.op === 'kill') return endProcess(m.name);
     if (m.op === 'sysinfo') {
       const run = (cmd, args, ms) => new Promise((res) => execFile(cmd, args, { windowsHide: true, timeout: ms }, (e, out) => res(e ? '' : String(out))));

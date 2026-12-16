@@ -397,6 +397,13 @@ public static class PdHub {
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   public static long Fg() { return GetForegroundWindow().ToInt64(); }
   /** The process id of the window in front. */
+  /** The window in front covers its whole screen (a full-screen game or video). */
+  public static bool FgFull() {
+    IntPtr h = GetForegroundWindow(); RECT r; if (h == IntPtr.Zero || !GetWindowRect(h, out r)) return false;
+    MONITORINFOEX mi = new MONITORINFOEX(); mi.cb = Marshal.SizeOf(typeof(MONITORINFOEX));
+    if (!GetMonitorInfo(MonitorFromWindow(h, 2), ref mi)) return false;
+    return r.L <= mi.rc.L && r.T <= mi.rc.T && r.R >= mi.rc.R && r.B >= mi.rc.B;
+  }
   public static uint FgPid() { uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid); return pid; }
   /** Titles of every visible top-level window, owned ones too (share bars, "is sharing your screen" strips). */
   public static string AllTitles() {
@@ -876,7 +883,7 @@ while ($true) {
                    $p = ''; try { $p = [string]$w.Document.Folder.Self.Path } catch { }; if ($p -notmatch '^[A-Za-z]:\\|^\\\\') { $p = '' }; ConvertTo-Json -Compress $p }
       'titles'   { [PdHub]::AllTitles() }
       # the .exe path of the app in front (games live under steamapps, Epic Games, XboxGames...)
-      'fgpath'   { $p = ''; try { $p = (Get-Process -Id ([PdHub]::FgPid())).Path } catch { }; ConvertTo-Json -Compress ([string]$p) }
+      'fgpath'   { $p = ''; try { $p = (Get-Process -Id ([PdHub]::FgPid())).Path } catch { }; ConvertTo-Json -Compress @{ path = [string]$p; full = [PdHub]::FgFull() } }
       # long jobs running on the pc: package installs and docker builds (by their command line)
       'jobs'     { $l = @(Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='docker.exe' OR Name='docker-compose.exe' OR Name='pnpm.exe' OR Name='yarn.exe' OR Name='bun.exe'" | Where-Object { $_.CommandLine -match '(npm-cli\.js"?|pnpm|yarn|bun)\s+(install|ci|i|add)(\s|$)|\sbuild(\s|$)|compose.*\s(build|up\s.*--build)' } | ForEach-Object { @{ pid = $_.ProcessId; cmd = ([string]$_.CommandLine).Substring(0, [Math]::Min(300, ([string]$_.CommandLine).Length)); start = ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } }); ConvertTo-Json -Compress -InputObject $l }
       'minall'   { (New-Object -ComObject Shell.Application).MinimizeAll(); '"ok"' }

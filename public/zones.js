@@ -22,7 +22,8 @@ if (Z.zone === 'power') { Z.zone = 'quick'; LS.set('qTab', 'power'); } // power 
 /** Pages shown in the menu: the PC's settings window can hide some. */
 const zonesShown = () => { const h = state.settings?.hiddenZones || []; const v = ZONES.filter((z) => !h.includes(z)); return v.length ? v : ZONES; };
 if (Z.zone === 'apps') Z.zone = 'web'; // apps opens from the start button now
-if (!ZONES.includes(Z.zone) && Z.zone !== 'settings') Z.zone = 'web'; // a removed page was last open (settings opens from Start)
+const PAGE_ONLY = ['settings', 'game']; // pages that open on their own, not listed in the menu
+if (!ZONES.includes(Z.zone) && !PAGE_ONLY.includes(Z.zone)) Z.zone = 'web'; // a removed page was last open (settings opens from Start)
 const SVGNS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 const div = (cls, text) => el('div', cls, text);
@@ -96,7 +97,7 @@ function fadeArt(node, key, url) {
   artSeen[key] = url;
 }
 function setZone(z) {
-  if (!ZONES.includes(z) && z !== 'settings') return;
+  if (!ZONES.includes(z) && !PAGE_ONLY.includes(z)) return;
   Z.zone = z; LS.set('zone', z);
   const idx = state.deck ? deck().pages.findIndex((p) => p.id === z) : -1;
   if (idx >= 0) { state.page = idx; LS.set('page', idx); }
@@ -122,7 +123,7 @@ function renderRail() {
   const rail = $z('.zrail');
   rail.innerHTML = '';
   const shown = zonesShown();
-  if (!shown.includes(Z.zone) && Z.zone !== 'settings') { Z.zone = shown[0]; LS.set('zone', Z.zone); setTimeout(() => { renderZone(); watch(); }); }
+  if (!shown.includes(Z.zone) && !PAGE_ONLY.includes(Z.zone)) { Z.zone = shown[0]; LS.set('zone', Z.zone); setTimeout(() => { renderZone(); watch(); }); }
   for (const z of shown) {
     const label = { code: 'VS code' }[z] || z; // what the rail shows; the page id stays the same
     const b = el('button', z === Z.zone ? 'on' : '', z === Z.zone ? `[${label}]` : label);
@@ -242,7 +243,7 @@ function renderZone() {
   if (!(Z.zone === 'apps' && Z.appsEl && stage.firstChild === Z.appsEl)) stage.innerHTML = '';
   ctx.innerHTML = '';
   stage.className = 'zstage z-' + Z.zone;
-  try { ({  code: zCode, web: zWeb, files: zFiles, focus: zFocus, quick: zQuick, docker: zDocker, dev: zDev, settings: zSettings, media: zMedia, display: zDisplay, sys: zSys })[Z.zone](stage, ctx); }
+  try { ({  code: zCode, web: zWeb, files: zFiles, focus: zFocus, quick: zQuick, docker: zDocker, dev: zDev, game: zGame, settings: zSettings, media: zMedia, display: zDisplay, sys: zSys })[Z.zone](stage, ctx); }
   catch (e) { stage.append(div('dim small pad', 'this page hit an error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]?.trim())); console.error(e); }
   fitLabels(stage); fitLabels(ctx);
 }
@@ -623,7 +624,7 @@ function zWeb(stage, ctx) {
     big.append(kb('prev', '10 s', yt ? 'j' : 'left'), kb('play', 'play / pause', yt ? 'k' : 'space', 'vr-pp'), kb('next', '10 s', yt ? 'l' : 'right'));
     const row = div('vr-row');
     row.append(kb('volume', 'quieter', 'down'), kb('volume', 'louder', 'up'), kb('x', 'mute', 'm'), kb('box', 'full screen', 'f'));
-    if (yt) row.append(kb('next', 'next video', 'shift+n'));
+    if (yt) row.append(kb('prev', 'slower', 'shift+comma'), kb('next', 'faster', 'shift+period'), kb('next', 'next video', 'shift+n'));
     const back = el('button', 'chip', 'show tabs'); back.onclick = () => { vibrate(6); Z.webRemote = false; renderZone(); };
     box.append(big, row, back); stage.append(strip, box);
     webSitesPanel(ctx, B, P);
@@ -2739,7 +2740,7 @@ const AUTO_RULES = [
   ['media', () => { Z.spotify.mediaTab = 'obs'; LS.set('mediaTab', 'obs'); }, (a) => a === 'obs64' || a === 'obs32'],
   ['web', () => { Z.webRemote = true; }, (a, t) => /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/.test(a) && VIDEO_SITE.test(t)], // a video playing: the remote
   ['web', () => { Z.webRemote = false; }, (a) => /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/.test(a)],
-  ['display', () => gameStart(), (a, t, f) => !!f.game],
+  ['game', () => gameStart(), (a, t, f) => !!f.game],
   ['dev', null, (a) => /^(code|code - insiders|cursor)$/.test(a)],
   ['files', null, (a) => a === 'explorer'],
   ['docker', null, (a) => /^docker desktop$|^docker$/.test(a)],
@@ -2834,7 +2835,7 @@ function zDev(stage, ctx) {
 // ------------------------------------------------------------------ things happening on the pc (src/watch.js)
 /** Games: do not disturb on, night light off while playing (put back after), and this phone dims. */
 function gameStart() {
-  if (Z.gaming) return; Z.gaming = { dnd: null, night: null };
+  if (Z.gaming) return; Z.gaming = { dnd: null, night: null, quiet: true };
   dispCall({ op: 'state' }, (d) => {
     if (!Z.gaming) return; Z.gaming = { dnd: !!d.dnd, night: !!d.night };
     if (!d.dnd) dispCall({ op: 'dnd', on: true }); if (d.night) dispCall({ op: 'night', on: false });
@@ -2844,7 +2845,8 @@ function gameStart() {
 }
 function gameEnd() {
   const G = Z.gaming; Z.gaming = null; document.body.classList.remove('pc-gaming');
-  if (!G || G.dnd === null) return;
+  if (Z.zone === 'game') setZone(zonesShown()[0]);
+  if (!G || G.dnd === null || !G.quiet) return;
   if (!G.dnd) dispCall({ op: 'dnd', on: false }); if (G.night) dispCall({ op: 'night', on: true });
 }
 const fmtDur = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? s + ' s' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's'; };
@@ -2897,6 +2899,32 @@ function dlCard(m) {
 const fmtSize = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
 /** After (re)connecting: what's already going on. */
 function pcSync() { dispCall({ op: 'pcnow' }, (d) => { Z.meetLive = d.meet.on ? d.meet : null; Z.share = d.share.on ? d.share : null; Z.jobs = d.jobs; shareBar(); jobsChip(); }); }
+
+/** Game view: GPU temperature and load, CPU, RAM, quiet mode, screenshot. Opens when a game (or any full-screen app) is in front. */
+function zGame(stage) {
+  const G = Z.gaming || {}; const page = div('gpage');
+  const t = div('gtitle'); t.append(iconSvg('zap', 18), span('', state.focus?.title || 'game')); page.append(t);
+  const tiles = div('gtiles');
+  const tile = (k, label) => { const b = div('gtile'); b.append(span('gt-v', '–'), span('gt-l', label)); b.dataset.k = k; tiles.append(b); };
+  tile('fps', 'fps'); tile('gtemp', 'gpu °c'); tile('guse', 'gpu load'); tile('cpu', 'cpu'); tile('ram', 'ram');
+  page.append(tiles);
+  const row = div('grow');
+  const q = el('button', 'qt' + (G.quiet ? ' on' : '')); q.append(iconSvg('moon', 18), span('qt-l', 'quiet mode'), span('qt-s dim', G.quiet ? 'do not disturb on · night light off' : 'off'));
+  q.onclick = () => { vibrate(8); if (!Z.gaming) return; const on = !Z.gaming.quiet; Z.gaming.quiet = on;
+    dispCall({ op: 'dnd', on: on ? true : !!Z.gaming.dnd }); if (Z.gaming.night) dispCall({ op: 'night', on: !on }); toast(on ? 'quiet mode on' : 'quiet mode off'); renderZone(); };
+  const sh = el('button', 'qt'); sh.append(iconSvg('camera', 18), span('qt-l', 'screenshot'), span('qt-s dim', 'saved in Pictures › Screenshots'));
+  sh.onclick = () => { vibrate([10, 30, 10]); dispCall({ op: 'gamesnap' }, () => toast('screenshot saved · Pictures › Screenshots')); };
+  const dim = el('button', 'qt' + (document.body.classList.contains('pc-gaming') ? ' on' : '')); dim.append(iconSvg('sun', 18), span('qt-l', 'dim this phone'), span('qt-s dim', 'easier on the eyes while you play'));
+  dim.onclick = () => { vibrate(6); document.body.classList.toggle('pc-gaming'); renderZone(); };
+  row.append(q, sh, dim); page.append(row);
+  stage.append(page);
+  const paint = () => {
+    const s = Z.stats[Z.stats.length - 1]; if (!s || !page.isConnected) return;
+    const v = { fps: '–', gtemp: s.gpu ? s.gpu.temp : '–', guse: s.gpu ? s.gpu.use + '%' : '–', cpu: Math.round(s.cpu) + '%', ram: Math.round(100 * s.ram / s.ramTotal) + '%' };
+    for (const b of page.querySelectorAll('.gtile')) { b.firstChild.textContent = v[b.dataset.k]; if (b.dataset.k === 'gtemp') b.classList.toggle('hot', s.gpu?.temp >= 80); }
+  };
+  paint(); clearInterval(Z.gameTick); Z.gameTick = setInterval(() => { if (!page.isConnected) return clearInterval(Z.gameTick); paint(); }, 1000);
+}
 
 /** This app's own settings, in the same style as the other pages (opens from Start). */
 function zSettings(stage) {

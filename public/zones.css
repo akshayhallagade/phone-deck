@@ -1074,3 +1074,16 @@ body.pc-gaming::after { content: ''; position: fixed; inset: 0; z-index: 70; bac
 .vr-b { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 16px; min-width: 84px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 11px; }
 .vr-b:active { transform: scale(.95); border-color: var(--green); }
 .vr-pp { padding: 20px 34px; border-color: #4ADE8088; background: #4ADE8018; color: var(--green); font-size: 12px; }
+
+/* ---------- game view ---------- */
+.z-game { display: flex; flex-direction: column; }
+.gpage { flex: 1; display: flex; flex-direction: column; gap: 12px; justify-content: center; }
+.gtitle { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gtitle svg { color: var(--amber); flex: none; }
+.gtiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.gtile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 6px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); }
+.gt-v { font-size: 30px; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums; }
+.gt-l { font-size: 11px; color: var(--dim); letter-spacing: .05em; text-transform: uppercase; }
+.gtile.hot .gt-v { color: var(--red); }
+.gtile[data-k="fps"] .gt-v { color: var(--dim); }
+.grow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
