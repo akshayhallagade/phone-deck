@@ -40,7 +40,8 @@ $tray.ContextMenuStrip = $menu
 $tray.add_MouseClick({ param($s, $e) if ($e.Button -eq 'Left') { & $send 'settings' } })
 
 # read Phone Deck's lines without blocking the icon's message loop
-$in = [Console]::In
+# (not [Console]::In: its ReadLineAsync secretly waits, which froze the menu until Phone Deck wrote a line)
+$in = New-Object IO.StreamReader ([Console]::OpenStandardInput())
 $pending = $in.ReadLineAsync()
 $timer = New-Object Windows.Forms.Timer
 $timer.Interval = 200
