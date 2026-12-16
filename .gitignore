@@ -15,3 +15,4 @@ desktop/bin/
 desktop/obj/
 desktop/publish/
 installer/stage/
+installer/desktop-build/

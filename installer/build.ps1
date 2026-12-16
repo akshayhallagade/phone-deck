@@ -10,13 +10,14 @@ $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFile
 if (-not $iscc) { throw 'Inno Setup 6 is not installed (winget install JRSoftware.InnoSetup)' }
 
 Write-Host '> desktop app'
-dotnet publish (Join-Path $root 'desktop') -c Release -o (Join-Path $root 'desktop\publish') | Out-Null
+$build = Join-Path $PSScriptRoot 'desktop-build'  # not desktop\publish: that copy may be open and locked
+dotnet publish (Join-Path $root 'desktop') -c Release -o $build | Out-Null
 if ($LASTEXITCODE) { throw 'desktop app build failed' }
 
 Write-Host '> gather files'
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory "$stage\app\dist", "$stage\node" | Out-Null
-Get-ChildItem (Join-Path $root 'desktop\publish') -Exclude *.pdb, *.xml, Microsoft.Web.WebView2.Wpf.dll | Copy-Item -Destination $stage -Recurse
+Get-ChildItem $build -Exclude *.pdb, *.xml, Microsoft.Web.WebView2.Wpf.dll | Copy-Item -Destination $stage -Recurse
 foreach ($d in 'src', 'public', 'defaults', 'node_modules') { Copy-Item (Join-Path $root $d) "$stage\app\$d" -Recurse }
 Copy-Item (Join-Path $root 'package.json') "$stage\app"
 Copy-Item (Get-Command node).Source "$stage\node\node.exe"

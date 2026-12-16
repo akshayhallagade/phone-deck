@@ -1,4 +1,4 @@
-; Phone Deck installer (Inno Setup 6). Build it with installer\build.ps1, which first gathers the files into installer\stage.
+﻿; Phone Deck installer (Inno Setup 6). Build it with installer\build.ps1, which first gathers the files into installer\stage.
 #define AppVer GetEnv("PD_VERSION")
 #if AppVer == ""
   #define AppVer "0.0.0"
@@ -14,6 +14,9 @@ VersionInfoVersion={#AppVer}
 DefaultDirName={autopf}\Phone Deck
 DefaultGroupName=Phone Deck
 DisableProgramGroupPage=yes
+DisableWelcomePage=no
+DisableDirPage=no
+UsePreviousTasks=no
 ; installs for you only, no admin needed (an admin can still choose "all users")
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
@@ -34,10 +37,10 @@ CloseApplications=yes
 RestartApplications=no
 
 [Messages]
-WelcomeLabel2=This installs Phone Deck [name/ver] on your PC.%n%nPhone Deck turns your Android phone into a control pad for this PC: media, files, windows, focus, power and more. It works at home over Wi-Fi and anywhere with Tailscale.%n%nYour paired phones and settings are kept if you are updating.
+WelcomeLabel2=This installs [name/ver] on your PC.%n%nPhone Deck turns your Android phone into a control pad for this PC: media, files, windows, focus, power and more. It works at home over Wi-Fi and anywhere with Tailscale.%n%nYour paired phones and settings are kept if you are updating.
 
 [Tasks]
-Name: startup; Description: "Start Phone Deck when I sign in (recommended, so the phone can always reach the PC)"
+Name: startup; Description: "Start Phone Deck when I sign in (recommended)"
 Name: desktopicon; Description: "Create a desktop shortcut"
 
 [Files]
