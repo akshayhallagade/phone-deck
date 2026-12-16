@@ -223,6 +223,10 @@ class LineHelper {
   }
 
   async call(cmd, ...args) {
+    // close the helper after 5 quiet minutes (no phone connected): ~70 MB back; the next call starts it again in ~1 s
+    clearTimeout(this.idle);
+    this.idle = setTimeout(() => { if (!this.pending.size) this.stop(); }, 5 * 60000);
+    this.idle.unref?.();
     await this.start();
     const id = String(++this.seq);
     return new Promise((resolve, reject) => {

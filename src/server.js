@@ -69,10 +69,11 @@ function checkPin(ip, attempt) {
 async function printPairing() {
   const url = phoneUrl();
   const qr = await QRCode.toString(url, { type: 'terminal', small: true });
-  console.log('\n' + qr);
+  if (process.stdout.isTTY) console.log('\n' + qr);
   console.log(`  Phone Deck v${pkg.version} is running.`);
   console.log(`  1. Scan the QR code with your phone (same Wi-Fi), or open: ${url}`);
-  console.log(`  2. Enter this PIN on your phone:  ${pin.slice(0, 3)} ${pin.slice(3)}`);
+  if (process.stdout.isTTY) console.log(`  2. Enter this PIN on your phone:  ${pin.slice(0, 3)} ${pin.slice(3)}`);
+  else console.log('  2. The PIN is on the pairing page (tray icon > Pair a phone). It is never written to the log.');
   console.log(`  Pairing page on this PC: http://localhost:${PORT}/pair\n`);
 }
 
@@ -421,6 +422,7 @@ server.listen(PORT, '0.0.0.0', async () => {
       onPair: () => openTarget(`http://localhost:${PORT}/pair`).catch(() => {}),
       onLog: () => { const f = path.join(store.dataDir, 'agent.log'); require('child_process').spawn('notepad.exe', [f], { detached: true, stdio: 'ignore' }).unref(); },
       onRestart: () => {
+        if (process.env.PD_SUPERVISED) { tray.stop(); return process.exit(75); } // src/run.js starts it again
         if (!hasStartup()) return tray.note('Restart', 'Start Phone Deck again with start.bat (no sign-in start-up file found).');
         // start again 2 s after this copy has let go of the port
         require('child_process').spawn('cmd.exe', ['/d', '/c', `timeout /t 2 /nobreak >nul & wscript.exe "${startupFile()}"`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();

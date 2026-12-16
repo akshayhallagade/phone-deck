@@ -29,7 +29,7 @@ $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Phone Deck.vbs'
 $vbs = @"
 Set sh = CreateObject("WScript.Shell")
 sh.CurrentDirectory = "$here"
-sh.Run "cmd /c node src\server.js --no-open >> ""%APPDATA%\PhoneDeck\agent.log"" 2>&1", 0, False
+sh.Run "node src\run.js --no-open", 0, False
 "@
 if ((Test-Path $startup) -and (((Get-Content $startup -Raw) -replace "`r").Trim() -eq ($vbs -replace "`r").Trim())) { Info 'already set up' }
 else { Would "write $startup"; if (-not $Check) { New-Item -ItemType Directory -Force "$env:APPDATA\PhoneDeck" | Out-Null; Set-Content -Path $startup -Value $vbs -Encoding ASCII } }
