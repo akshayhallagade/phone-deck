@@ -2906,7 +2906,7 @@ function zGame(stage) {
   const t = div('gtitle'); t.append(iconSvg('zap', 18), span('', state.focus?.title || 'game')); page.append(t);
   const tiles = div('gtiles');
   const tile = (k, label) => { const b = div('gtile'); b.append(span('gt-v', '–'), span('gt-l', label)); b.dataset.k = k; tiles.append(b); };
-  tile('fps', 'fps'); tile('gtemp', 'gpu °c'); tile('guse', 'gpu load'); tile('cpu', 'cpu'); tile('ram', 'ram');
+  tile('gtemp', 'gpu °c'); tile('guse', 'gpu load'); tile('cpu', 'cpu'); tile('ram', 'ram');
   page.append(tiles);
   const row = div('grow');
   const q = el('button', 'qt' + (G.quiet ? ' on' : '')); q.append(iconSvg('moon', 18), span('qt-l', 'quiet mode'), span('qt-s dim', G.quiet ? 'do not disturb on · night light off' : 'off'));
@@ -2920,7 +2920,7 @@ function zGame(stage) {
   stage.append(page);
   const paint = () => {
     const s = Z.stats[Z.stats.length - 1]; if (!s || !page.isConnected) return;
-    const v = { fps: '–', gtemp: s.gpu ? s.gpu.temp : '–', guse: s.gpu ? s.gpu.use + '%' : '–', cpu: Math.round(s.cpu) + '%', ram: Math.round(100 * s.ram / s.ramTotal) + '%' };
+    const v = { gtemp: s.gpu ? s.gpu.temp : '–', guse: s.gpu ? s.gpu.use + '%' : '–', cpu: Math.round(s.cpu) + '%', ram: Math.round(100 * s.ram / s.ramTotal) + '%' };
     for (const b of page.querySelectorAll('.gtile')) { b.firstChild.textContent = v[b.dataset.k]; if (b.dataset.k === 'gtemp') b.classList.toggle('hot', s.gpu?.temp >= 80); }
   };
   paint(); clearInterval(Z.gameTick); Z.gameTick = setInterval(() => { if (!page.isConnected) return clearInterval(Z.gameTick); paint(); }, 1000);
