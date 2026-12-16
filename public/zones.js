@@ -423,32 +423,10 @@ function zWeb(stage, ctx) {
   webRefresh();
   const W = Z.web || (Z.web = { seg: LS.get('webSeg', 'tabs'), path: [] });
   const list = Z.webBrowsers || [];
-  const B = list.find((b) => b.id === LS.get('webB', '') && b.on) || list.find((b) => b.on) || list[0];
+  const B = list.find((b) => b.id === LS.get('webB', '')) || list.find((b) => b.on) || list[0];
   const prof = B && (B.profiles.find((p) => p.dir === LS.get('webP:' + B.id, '')) || B.profiles[0]);
   const P = prof?.dir;
   const key = (k, text) => { vibrate(8); dispCall({ op: 'webkey', key: k, text }, () => setTimeout(webTabNow, 500)); };
-
-  if (list.some((b) => b.on)) Z.webPickAll = false; // next time none is open, start with the one-button view again
-  // No browser open on the PC: just the browsers, big, in the middle. Tap one to open it.
-  if (Z.webBrowsers && list.length && !list.some((b) => b.on)) {
-    const box = div('wnone');
-    box.append(div('dim small', 'no browser open on the pc'));
-    const row = div('wnone-row');
-    // the browser used before: just one button to open it ("other browsers" shows them all)
-    const last = !Z.webPickAll && list.find((b) => b.id === LS.get('webB', ''));
-    for (const b of last ? [last] : list) {
-      const btn = el('button', 'wnone-b' + (Z.webOpening === b.id ? ' busy' : ''));
-      if (b.icon) { const im = el('img', 'wnicon'); im.src = b.icon; im.alt = ''; btn.append(im); }
-      btn.append(span('', Z.webOpening === b.id ? 'opening…' : b.name));
-      btn.onclick = () => { vibrate(10); askLaunch(b, () => { LS.set('webB', b.id); Z.webOpening = b.id; renderZone(); setTimeout(() => { Z.webOpening = null; renderZone(); }, 6000); }); };
-      row.append(btn);
-    }
-    box.append(row);
-    if (last && list.length > 1) { const more = el('button', 'wnone-more', 'other browsers'); more.onclick = () => { vibrate(6); Z.webPickAll = true; renderZone(); }; box.append(more); }
-    stage.append(box);
-    webSitesPanel(ctx, B, P);
-    return;
-  }
 
   // ---- address bar: a web address opens it, anything else is searched; it opens in the selected browser
   const bar = div('waddr');
@@ -474,13 +452,12 @@ function zWeb(stage, ctx) {
   sbtn.onclick = () => { vibrate(6); Z.webAddrOpen = !Z.webAddrOpen; Z.webAddrFocus = Z.webAddrOpen; if (!Z.webAddrOpen) Z.typing = false; renderZone(); };
   strip.append(sbtn);
   if (!Z.webBrowsers) for (let i = 0; i < 3; i++) { const s = div('chip skel wbskel'); strip.append(s); }
-  for (const b of list.filter((x) => x.on)) { // only browsers open on the pc (closed ones show only when none is open)
+  for (const b of list) {
     const c = el('button', 'chip wb' + (b === B ? ' on' : '') + (b.on ? ' live' : ''));
     c.append(span('wdot')); if (b.icon) { const im = el('img', 'wbicon'); im.src = b.icon; im.alt = ''; c.append(im); } c.append(span('', b.name));
     c.onclick = () => {
       vibrate(8);
       if (b !== B) { LS.set('webB', b.id); W.path = []; Z.webData = {}; renderZone(); webSoon(); }
-      if (!b.on) askLaunch(b);
     };
     strip.append(c);
   }
@@ -494,15 +471,6 @@ function zWeb(stage, ctx) {
       }
     });
     strip.append(pc);
-  }
-  /** A browser that isn't open: ask once before starting it on the PC. */
-  function askLaunch(b, then) {
-    appSheet(`${b.name} isn't open on the pc`, (sh, close) => {
-      const row = div('zrow wask');
-      const yes = el('button', 'chip on', `open ${b.name}`); yes.onclick = () => { close(); launch(b); then?.(); };
-      const no = el('button', 'chip', 'not now'); no.onclick = close;
-      row.append(no, yes); sh.append(row);
-    });
   }
   function launch(b) {
     dispCall({ op: 'weblaunch', b: b.id, p: LS.get('webP:' + b.id, '') || undefined }, () => { toast(`opening ${b.name}…`); setTimeout(webSoon, 2500); });
@@ -645,6 +613,17 @@ function zWeb(stage, ctx) {
   pane.addEventListener('touchstart', () => { Z.webTouch = true; }, { passive: true });
   pane.addEventListener('touchend', () => { setTimeout(() => { Z.webTouch = false; }, 600); }, { passive: true });
   if (Z.webAddrOpen) stage.append(bar);
+  // The picked browser isn't open on the pc: one big button in the middle to open it (the strip above still lists every browser)
+  if (B && !B.on) {
+    const box = div('wnone'); box.append(div('dim small', `${B.name} isn't open on the pc`));
+    const btn = el('button', 'wnone-b' + (Z.webOpening === B.id ? ' busy' : ''));
+    if (B.icon) { const im = el('img', 'wnicon'); im.src = B.icon; im.alt = ''; btn.append(im); }
+    btn.append(span('', Z.webOpening === B.id ? 'opening…' : `open ${B.name}`));
+    btn.onclick = () => { vibrate(10); Z.webOpening = B.id; launch(B); renderZone(); setTimeout(() => { Z.webOpening = null; renderZone(); }, 6000); };
+    box.append(btn); stage.append(strip, box);
+    webSitesPanel(ctx, B, P);
+    return;
+  }
   stage.append(strip, segs, pane);
 
   // ---- right panel: the tab on screen, browser keys, servers, sites
@@ -1044,7 +1023,7 @@ function webRefresh() {
   every('tab', 3000, { op: 'webtab' }, (d) => { const c = !same(d, Z.webTab); Z.webTab = d; webDraw(c); });
   if (!Z.webSites) every('sites', 60000, { op: 'websites' }, (d) => { Z.webSites = d; webDraw(true); });
   const list = Z.webBrowsers; if (!list) return;
-  const B = list.find((b) => b.id === LS.get('webB', '') && b.on) || list.find((b) => b.on) || list[0]; if (!B) return;
+  const B = list.find((b) => b.id === LS.get('webB', '')) || list.find((b) => b.on) || list[0]; if (!B) return;
   const P = LS.get('webP:' + B.id, '') || B.profiles[0]?.dir;
   const D = Z.webData || (Z.webData = {}); const sel = B.id + '|' + P;
   const put = (k) => (d) => { if (sel !== (Z.webSel || sel)) return; const c = !same(d, D[k]); D[k] = d; webDraw(c); };
