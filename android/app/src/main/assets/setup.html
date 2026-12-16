@@ -14,6 +14,7 @@
   form { min-height: 100%; display: flex; flex-direction: column; }
   main { flex: 1; padding: calc(30px + env(safe-area-inset-top)) 20px 22px; display: flex; flex-direction: column; gap: 18px; }
   .meta { color: var(--dim); font-size: 12px; }
+  .mark { width: 72px; height: 72px; margin: -12px 0 -10px -14px; display: block; }
   h1 { margin: 0; font-size: 24px; font-weight: 700; }
   .cur { display: inline-block; width: 11px; height: 22px; background: var(--green); vertical-align: -3px; margin-left: 4px; animation: blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
@@ -67,6 +68,7 @@
 </head>
 <body>
 <form id="form" autocomplete="off"><main>
+  <img class="mark" id="mark" src="m02-search.svg" alt="">
   <div class="meta" id="meta">phone-deck · first run</div>
   <h1>pair --with-pc<span class="cur"></span></h1>
   <p class="lead">Open Phone Deck on your Windows PC (start.bat), then pick it below or scan its code.</p>
@@ -97,10 +99,12 @@
   if (err) $('error').textContent = '✗ ' + err;
   try { $('meta').textContent = 'phone-deck ' + bridge.version() + ' · connect'; } catch (e) { /* browser */ }
 
+  /** the animated icon at the top: searching, connecting or pc offline */
+  function mark(n) { const m = $('mark'); if (!m.src.endsWith(n + '.svg')) m.src = n + '.svg'; }
   function connect(value) {
     if (!value.trim()) { $('error').textContent = '✗ pick a pc or enter its address'; return; }
     if (!bridge.connect(value)) $('error').textContent = '✗ that does not look like an address';
-    else $('error').textContent = 'connecting…';
+    else { $('error').textContent = 'connecting…'; mark('m03-connect'); }
   }
   $('form').onsubmit = (e) => { e.preventDefault(); connect(selected || $('addr').value); };
   $('addr').oninput = () => { selected = null; render(); };
@@ -197,7 +201,8 @@
     window.onProbe = (json) => {
       let r = {}; try { r = JSON.parse(json); } catch (e) { /* none */ }
       const vals = Object.values(r);
-      if (vals.includes('ok')) return say('The PC answers now · connecting…');
+      if (vals.includes('ok')) { mark('m03-connect'); return say('The PC answers now · connecting…'); }
+      mark('m06-offline');
       if (vals.includes('refused')) return say("The PC is on, but Phone Deck isn't running on it. Sign in to Windows, or start Phone Deck from its tray icon or start.bat.");
       if (ts.length && !net.vpn) return say(net.wifi ? 'Tailscale is off on this phone. Turn it on to reach the PC away from home. At home: is the PC asleep or off?' : 'Tailscale is off on this phone. Turn it on in the Tailscale app.', true);
       say(net.wifi ? "The PC doesn't answer. It's probably asleep or off (or Phone Deck isn't running)." : "The PC doesn't answer over the internet. It's probably asleep or off, or Tailscale is off on the PC.", true);
@@ -225,7 +230,7 @@
       tries++;
       try {
         const addr = await Promise.any(recent.map((a) => hello(a).then(() => a)));
-        $('error').textContent = 'pc is back · connecting…';
+        $('error').textContent = 'pc is back · connecting…'; mark('m03-connect');
         bridge.connect(addr);
         return;
       } catch (e) { /* still offline */ }

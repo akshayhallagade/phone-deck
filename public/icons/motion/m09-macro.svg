@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -30 160 160" width="320" height="320">
+<title>Phone Deck · Macro running</title>
+<style>.ic,.c,.d,.ring,.rip,.chk,.xm{transform-box:fill-box;transform-origin:center}
+.ic{transform-origin:50% 50%}
+@keyframes m-c0{0%,4%{fill:rgba(250,204,21,0);stroke:#4ADE80}5%{fill:#FACC15;stroke:#FACC15}11%{fill:rgba(250,204,21,.3);stroke:#FACC15}16%{fill:#FACC15;stroke:#FACC15}17%,86%{fill:#4ADE80;stroke:#4ADE80}92%{fill:#67E8F9;stroke:#67E8F9}100%{fill:rgba(250,204,21,0);stroke:#4ADE80}}
+.c0{animation:m-c0 3.8s linear infinite}
+@keyframes m-c1{0%,17%{fill:rgba(250,204,21,0);stroke:#4ADE80}18%{fill:#FACC15;stroke:#FACC15}24%{fill:rgba(250,204,21,.3);stroke:#FACC15}29%{fill:#FACC15;stroke:#FACC15}30%,86%{fill:#4ADE80;stroke:#4ADE80}92%{fill:#67E8F9;stroke:#67E8F9}100%{fill:rgba(250,204,21,0);stroke:#4ADE80}}
+.c1{animation:m-c1 3.8s linear infinite}
+@keyframes m-c2{0%,30%{fill:rgba(250,204,21,0);stroke:#4ADE80}31%{fill:#FACC15;stroke:#FACC15}37%{fill:rgba(250,204,21,.3);stroke:#FACC15}42%{fill:#FACC15;stroke:#FACC15}43%,86%{fill:#4ADE80;stroke:#4ADE80}92%{fill:#67E8F9;stroke:#67E8F9}100%{fill:rgba(250,204,21,0);stroke:#4ADE80}}
+.c2{animation:m-c2 3.8s linear infinite}
+@keyframes m-c3{0%,43%{fill:rgba(250,204,21,0);stroke:#4ADE80}44%{fill:#FACC15;stroke:#FACC15}50%{fill:rgba(250,204,21,.3);stroke:#FACC15}55%{fill:#FACC15;stroke:#FACC15}56%,86%{fill:#4ADE80;stroke:#4ADE80}92%{fill:#67E8F9;stroke:#67E8F9}100%{fill:rgba(250,204,21,0);stroke:#4ADE80}}
+.c3{animation:m-c3 3.8s linear infinite}
+@keyframes m-c4{0%,56%{fill:rgba(250,204,21,0);stroke:#4ADE80}57%{fill:#FACC15;stroke:#FACC15}63%{fill:rgba(250,204,21,.3);stroke:#FACC15}68%{fill:#FACC15;stroke:#FACC15}69%,86%{fill:#4ADE80;stroke:#4ADE80}92%{fill:#67E8F9;stroke:#67E8F9}100%{fill:rgba(250,204,21,0);stroke:#4ADE80}}
+.c4{animation:m-c4 3.8s linear infinite}
+@keyframes m-c5{0%,69%{fill:rgba(250,204,21,0);stroke:#4ADE80}70%{fill:#FACC15;stroke:#FACC15}76%{fill:rgba(250,204,21,.3);stroke:#FACC15}81%{fill:#FACC15;stroke:#FACC15}82%,86%{fill:#4ADE80;stroke:#4ADE80}92%{fill:#67E8F9;stroke:#67E8F9}100%{fill:rgba(250,204,21,0);stroke:#4ADE80}}
+.c5{animation:m-c5 3.8s linear infinite}
+@keyframes m-prog{0%,4%{stroke-dashoffset:100}82%,96%{stroke-dashoffset:0}100%{stroke-dashoffset:100}}
+.prog{stroke-dasharray:100;animation:m-prog 3.8s linear infinite}
+</style>
+<g class="ic"><rect class="bgr" width="100" height="100" rx="22" fill="#050706"></rect><rect x=".6" y=".6" width="98.8" height="98.8" rx="21.4" fill="none" stroke="#1E2A23" stroke-width="1.2"></rect><rect class="frame" x="14" y="19" width="72" height="62" rx="9" fill="none" stroke="#4ADE80" stroke-width="4.5" pathLength="100"></rect><line class="bar" x1="14" y1="33" x2="86" y2="33" stroke="#4ADE80" stroke-width="4.5" pathLength="100"></line><circle class="d d1" cx="23" cy="26" r="2.3" fill="#4ADE80"></circle><circle class="d d2" cx="31" cy="26" r="2.3" fill="#4ADE80"></circle><rect class="c c0" x="23.5" y="43" width="15" height="12" rx="2.5" fill="none" stroke="#4ADE80" stroke-width="2.6"></rect><rect class="c c1" x="42.5" y="43" width="15" height="12" rx="2.5" fill="none" stroke="#4ADE80" stroke-width="2.6"></rect><rect class="c c2" x="61.5" y="43" width="15" height="12" rx="2.5" fill="none" stroke="#4ADE80" stroke-width="2.6"></rect><rect class="c c3" x="23.5" y="59" width="15" height="12" rx="2.5" fill="none" stroke="#4ADE80" stroke-width="2.6"></rect><rect class="c c4" x="42.5" y="59" width="15" height="12" rx="2.5" fill="none" stroke="#4ADE80" stroke-width="2.6"></rect><rect class="c c5" x="61.5" y="59" width="15" height="12" rx="2.5" fill="none" stroke="#4ADE80" stroke-width="2.6"></rect><line class="prog" x1="14" y1="33" x2="86" y2="33" stroke="#FACC15" stroke-width="4.5" pathLength="100"></line></g>
+</svg>

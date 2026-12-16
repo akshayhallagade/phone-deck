@@ -1,5 +1,5 @@
 // Caches the app shell so the deck opens instantly. Commands always need the PC.
-const CACHE = 'phone-deck-v5';
+const CACHE = 'phone-deck-v6';
 const SHELL = ['/', '/index.html', '/app.js', '/zones.js', '/style.css', '/zones.css', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons.js', '/fonts/jetbrains-mono-latin-400-normal.woff2', '/fonts/jetbrains-mono-latin-500-normal.woff2', '/fonts/jetbrains-mono-latin-700-normal.woff2'];
 
 self.addEventListener('install', (e) => {

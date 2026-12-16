@@ -35,7 +35,7 @@ const root = div('z');
 root.id = 'zones';
 root.hidden = true;
 root.innerHTML = `
-  <header class="zbar"><button class="zb-host"></button><span class="zb-net"></span><span class="sp"></span>
+  <header class="zbar"><img class="zb-mark" alt=""><button class="zb-host"></button><span class="zb-net"></span><span class="sp"></span>
     <button class="zb-sys"><span class="zb-cpu"></span></button>
     <button class="zb-retry">reconnect</button></header>
   <div class="zbody"><nav class="zrail"></nav><main class="zstage"></main><div class="zgrip"></div><aside class="zctx"></aside></div>
@@ -158,6 +158,9 @@ function renderBar() {
     tween('bar-ram', ram, (v) => { cpuEl.dataset.ram = Math.round(v); paint(); });
   }
   root.classList.toggle('offline', !state.connected);
+  // animated icon while the pc is away: reconnecting, or offline after a few tries
+  const mk = $z('.zb-mark'); const want = state.connected ? '' : `/icons/motion/${waiting ? 'm05-reconnect' : 'm06-offline'}.svg`;
+  if (mk.getAttribute('src') !== want) { if (want) mk.src = want; else mk.removeAttribute('src'); }
 }
 // The top bar stays hidden. A quick two-finger tap anywhere shows it for 3 seconds; another hides it.
 // (Not a swipe: a swipe from the top edge makes Android show its own bar, and an app can't stop that.)

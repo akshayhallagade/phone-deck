@@ -6,20 +6,9 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $ErrorActionPreference = 'Stop'
 $out = [Console]::Out
 
-$logo = [Drawing.Image]::FromFile((Join-Path $PSScriptRoot '..\..\public\icons\icon-192.png'))
-function Make-Icon([string]$color) {
-  # the app logo with a small status dot in the corner
-  $bmp = New-Object Drawing.Bitmap 32, 32
-  $g = [Drawing.Graphics]::FromImage($bmp)
-  $g.SmoothingMode = 'AntiAlias'; $g.InterpolationMode = 'HighQualityBicubic'
-  $g.DrawImage($logo, 0, 0, 32, 32)
-  $c = @{ green = '#4ADE80'; grey = '#8A958E'; red = '#F87171' }[$color]
-  $g.FillEllipse((New-Object Drawing.SolidBrush ([Drawing.ColorTranslator]::FromHtml('#0B0E0C'))), 17, 17, 15, 15)
-  $g.FillEllipse((New-Object Drawing.SolidBrush ([Drawing.ColorTranslator]::FromHtml($c))), 19, 19, 11, 11)
-  $g.Dispose()
-  [Drawing.Icon]::FromHandle($bmp.GetHicon())
-}
-$icons = @{}; foreach ($c in 'green', 'grey', 'red') { $icons[$c] = Make-Icon $c }
+# Terminal Deck tray icons (public/icons/tray): connected, idle, error. Each .ico holds 16-32 px, so it stays sharp at any display scale.
+$size = [Windows.Forms.SystemInformation]::SmallIconSize
+$icons = @{}; foreach ($p in @{ green = 'connected'; grey = 'idle'; red = 'error' }.GetEnumerator()) { $icons[$p.Key] = New-Object Drawing.Icon((Join-Path $PSScriptRoot "..\..\public\icons\tray\tray-$($p.Value).ico"), $size) }
 
 # The menu in the Phone Deck app's look: dark navy, blue highlight, rounded corners, small icons.
 Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'

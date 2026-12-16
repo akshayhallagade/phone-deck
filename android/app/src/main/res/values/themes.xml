@@ -6,4 +6,5 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:colorAccent">#3B82F6</item>
     </style>
+    <style name="Theme.PhoneDeck.Splash" parent="Theme.PhoneDeck" />
 </resources>

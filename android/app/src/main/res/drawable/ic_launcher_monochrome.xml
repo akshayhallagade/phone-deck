@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phone Deck · Terminal Deck monochrome (Android 13 themed icon). 108 dp adaptive canvas; glyph sits inside the 66 dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:name="frame" android:pathData="M34.56,31.68h38.88a6.48,6.48 0 0 1 6.48,6.48v31.68a6.48,6.48 0 0 1 -6.48,6.48h-38.88a6.48,6.48 0 0 1 -6.48,-6.48v-31.68a6.48,6.48 0 0 1 6.48,-6.48z" android:strokeColor="#FFFFFFFF" android:strokeWidth="3.24"/>
+    <path android:name="bar" android:pathData="M28.08,41.76H79.92" android:strokeColor="#FFFFFFFF" android:strokeWidth="3.24"/>
+    <path android:name="dot1" android:pathData="M32.90,36.72a1.66,1.66 0 1 0 3.31,0a1.66,1.66 0 1 0 -3.31,0z" android:fillColor="#FFFFFFFF"/>
+    <path android:name="dot2" android:pathData="M38.66,36.72a1.66,1.66 0 1 0 3.31,0a1.66,1.66 0 1 0 -3.31,0z" android:fillColor="#FFFFFFFF"/>
+    <path android:name="key0" android:pathData="M36.72,48.96h7.20a1.80,1.80 0 0 1 1.80,1.80v5.04a1.80,1.80 0 0 1 -1.80,1.80h-7.20a1.80,1.80 0 0 1 -1.80,-1.80v-5.04a1.80,1.80 0 0 1 1.80,-1.80z" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.87"/>
+    <path android:name="key1" android:pathData="M50.40,48.96h7.20a1.80,1.80 0 0 1 1.80,1.80v5.04a1.80,1.80 0 0 1 -1.80,1.80h-7.20a1.80,1.80 0 0 1 -1.80,-1.80v-5.04a1.80,1.80 0 0 1 1.80,-1.80z" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.87"/>
+    <path android:name="key2" android:pathData="M64.08,48.96h7.20a1.80,1.80 0 0 1 1.80,1.80v5.04a1.80,1.80 0 0 1 -1.80,1.80h-7.20a1.80,1.80 0 0 1 -1.80,-1.80v-5.04a1.80,1.80 0 0 1 1.80,-1.80z" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.87"/>
+    <path android:name="key3" android:pathData="M36.72,60.48h7.20a1.80,1.80 0 0 1 1.80,1.80v5.04a1.80,1.80 0 0 1 -1.80,1.80h-7.20a1.80,1.80 0 0 1 -1.80,-1.80v-5.04a1.80,1.80 0 0 1 1.80,-1.80z" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.87"/>
+    <path android:name="key4" android:pathData="M50.40,60.48h7.20a1.80,1.80 0 0 1 1.80,1.80v5.04a1.80,1.80 0 0 1 -1.80,1.80h-7.20a1.80,1.80 0 0 1 -1.80,-1.80v-5.04a1.80,1.80 0 0 1 1.80,-1.80z" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.87"/>
+    <path android:name="key5" android:pathData="M64.08,60.48h7.20a1.80,1.80 0 0 1 1.80,1.80v5.04a1.80,1.80 0 0 1 -1.80,1.80h-7.20a1.80,1.80 0 0 1 -1.80,-1.80v-5.04a1.80,1.80 0 0 1 1.80,-1.80z" android:fillColor="#FFFFFFFF" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.87"/>
+</vector>

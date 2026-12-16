@@ -129,9 +129,11 @@ static class Program
         }
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
-        const string Waiting = """
+        // the launch animation from the icon pack (launch.svg, built into the exe)
+        static readonly string Waiting = WaitingHtml.Replace("{LAUNCH}", new StreamReader(typeof(Program).Assembly.GetManifestResourceStream("PhoneDeck.launch.svg")).ReadToEnd().Replace("width=\"320\" height=\"320\"", "width=\"160\" height=\"160\""));
+        const string WaitingHtml = """
 <!doctype html><meta charset=utf-8><body style="margin:0;height:100vh;display:grid;place-items:center;background:#0b0f17;color:#9CA3AF;font:15px 'Segoe UI',sans-serif">
-<div style="text-align:center"><div style="width:26px;height:26px;margin:0 auto 18px;border:3px solid #1f2a24;border-top-color:#3b82f6;border-radius:50%;animation:s 1s linear infinite"></div>
+<div style="text-align:center"><div style="width:160px;height:160px;margin:-20px auto 0">{LAUNCH}</div>
 Starting Phone Deck…</div><style>@keyframes s{to{transform:rotate(360deg)}}</style>
 """;
     }

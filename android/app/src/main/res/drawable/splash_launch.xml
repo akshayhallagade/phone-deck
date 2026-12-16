@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash (Android 12+): the launch animation from the icon pack (frame draws, bar, keys pop in, last key lights). -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:name="frame" android:trimPathEnd="0" android:pathData="M34.56,31.68h38.88a6.48,6.48 0 0 1 6.48,6.48v31.68a6.48,6.48 0 0 1 -6.48,6.48h-38.88a6.48,6.48 0 0 1 -6.48,-6.48v-31.68a6.48,6.48 0 0 1 6.48,-6.48z" android:strokeColor="#4ADE80" android:strokeWidth="3.24"/>
+    <path android:name="bar" android:trimPathEnd="0" android:pathData="M28.08,41.76H79.92" android:strokeColor="#4ADE80" android:strokeWidth="3.24"/>
+    <path android:name="dot1" android:pathData="M32.90,36.72a1.66,1.66 0 1 0 3.31,0a1.66,1.66 0 1 0 -3.31,0z" android:fillColor="#4ADE80"/>
+    <path android:name="dot2" android:pathData="M38.66,36.72a1.66,1.66 0 1 0 3.31,0a1.66,1.66 0 1 0 -3.31,0z" android:fillColor="#4ADE80"/>
+    <path android:name="key0" android:strokeAlpha="0" android:fillAlpha="0" android:pathData="M36.72,48.96h7.20a1.80,1.80 0 0 1 1.80,1.80v5.04a1.80,1.80 0 0 1 -1.80,1.80h-7.20a1.80,1.80 0 0 1 -1.80,-1.80v-5.04a1.80,1.80 0 0 1 1.80,-1.80z" android:strokeColor="#4ADE80" android:strokeWidth="1.87"/>
+    <path android:name="key1" android:strokeAlpha="0" android:fillAlpha="0" android:pathData="M50.40,48.96h7.20a1.80,1.80 0 0 1 1.80,1.80v5.04a1.80,1.80 0 0 1 -1.80,1.80h-7.20a1.80,1.80 0 0 1 -1.80,-1.80v-5.04a1.80,1.80 0 0 1 1.80,-1.80z" android:strokeColor="#4ADE80" android:strokeWidth="1.87"/>
+    <path android:name="key2" android:strokeAlpha="0" android:fillAlpha="0" android:pathData="M64.08,48.96h7.20a1.80,1.80 0 0 1 1.80,1.80v5.04a1.80,1.80 0 0 1 -1.80,1.80h-7.20a1.80,1.80 0 0 1 -1.80,-1.80v-5.04a1.80,1.80 0 0 1 1.80,-1.80z" android:strokeColor="#4ADE80" android:strokeWidth="1.87"/>
+    <path android:name="key3" android:strokeAlpha="0" android:fillAlpha="0" android:pathData="M36.72,60.48h7.20a1.80,1.80 0 0 1 1.80,1.80v5.04a1.80,1.80 0 0 1 -1.80,1.80h-7.20a1.80,1.80 0 0 1 -1.80,-1.80v-5.04a1.80,1.80 0 0 1 1.80,-1.80z" android:strokeColor="#4ADE80" android:strokeWidth="1.87"/>
+    <path android:name="key4" android:strokeAlpha="0" android:fillAlpha="0" android:pathData="M50.40,60.48h7.20a1.80,1.80 0 0 1 1.80,1.80v5.04a1.80,1.80 0 0 1 -1.80,1.80h-7.20a1.80,1.80 0 0 1 -1.80,-1.80v-5.04a1.80,1.80 0 0 1 1.80,-1.80z" android:strokeColor="#4ADE80" android:strokeWidth="1.87"/>
+    <path android:name="key5" android:strokeAlpha="0" android:fillAlpha="0" android:pathData="M64.08,60.48h7.20a1.80,1.80 0 0 1 1.80,1.80v5.04a1.80,1.80 0 0 1 -1.80,1.80h-7.20a1.80,1.80 0 0 1 -1.80,-1.80v-5.04a1.80,1.80 0 0 1 1.80,-1.80z" android:fillColor="#67E8F9" android:strokeColor="#67E8F9" android:strokeWidth="1.87"/>
+</vector>
+    </aapt:attr>
+    <target android:name="frame">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="0" android:duration="320" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="bar">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="trimPathEnd" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="260" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="key0">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="380" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0" android:valueType="floatType" android:startOffset="380" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="key1">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="440" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0" android:valueType="floatType" android:startOffset="440" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="key2">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="500" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0" android:valueType="floatType" android:startOffset="500" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="key3">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="560" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0" android:valueType="floatType" android:startOffset="560" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="key4">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="620" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="0" android:valueType="floatType" android:startOffset="620" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="key5">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="strokeAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="680" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+                <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:valueType="floatType" android:startOffset="680" android:duration="140" android:interpolator="@android:interpolator/fast_out_slow_in"/>
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

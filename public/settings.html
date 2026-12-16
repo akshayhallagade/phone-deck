@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Phone Deck</title>
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
   <style>
     :root {
       color-scheme: dark;
@@ -59,6 +60,7 @@
     /* hero */
     .hero { display: flex; align-items: center; gap: 22px; padding: 22px 24px; margin-bottom: 30px; border-radius: 18px; border: 1px solid var(--line2);
             background: radial-gradient(120% 140% at 0% 0%, #3b82f622, transparent 55%), radial-gradient(100% 140% at 100% 100%, #7c3aed22, transparent 55%), var(--card); }
+    .hero .mark { width: 96px; height: 96px; margin: -19px -10px -19px -19px; flex: none; }
     .phone { width: 58px; height: 58px; border-radius: 16px; display: grid; place-items: center; background: #ffffff0a; flex: none; position: relative; }
     .phone svg { width: 28px; height: 28px; color: var(--dim); }
     .hero.ok .phone { background: #22c55e1f; } .hero.ok .phone svg { color: #4ade80; }
@@ -133,7 +135,7 @@
     <h1>Overview</h1>
     <p class="sub">Phone Deck runs in the background and lets your phone control this PC.</p>
     <div class="hero" id="hero">
-      <div class="phone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></div>
+      <img class="mark" id="heroMark" src="/icons/motion/m10-idle.svg" alt="">
       <div class="t"><b id="heroT">…</b><span id="heroS"></span></div>
       <div class="stats">
         <div class="stat"><b id="uptime">–</b><span>running for</span></div>
@@ -250,6 +252,7 @@
     // hero
     const on = S.phones.filter((p) => p.online);
     $('hero').classList.toggle('ok', !!on.length);
+    const mk = '/icons/motion/' + (on.length ? 'm04-connected' : 'm10-idle') + '.svg'; if (!$('heroMark').src.endsWith(mk)) $('heroMark').src = mk;
     $('heroT').textContent = on.length ? on.map((p) => p.name).join(', ') + ' is connected' : 'No phone connected';
     $('heroS').textContent = on.length ? 'Everything is working. You can close this window: Phone Deck keeps running.' : S.phones.length ? 'Open Phone Deck on your phone to connect.' : 'Click "Pair a phone" to get started.';
     $('uptime').textContent = ago(S.uptime);

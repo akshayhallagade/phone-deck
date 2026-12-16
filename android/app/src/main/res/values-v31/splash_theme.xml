@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ splash. Set android:theme="@style/Theme.PhoneDeck.Splash" on the launcher activity,
+     and replace Theme.PhoneDeck with your app theme name. -->
+<resources>
+    <style name="Theme.PhoneDeck.Splash" parent="Theme.PhoneDeck">
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_launch</item>
+        <item name="android:windowSplashScreenAnimationDuration">900</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/ic_launcher_background</item>
+    </style>
+</resources>

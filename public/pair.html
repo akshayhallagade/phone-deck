@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Phone Deck · Pair a phone</title>
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
   <style>
     :root { color-scheme: dark; --bg: #0b0f17; --card: #131a26; --card2: #182131; --line: #222c3d; --line2: #2c3850; --text: #e8edf5; --dim: #8b96a8; --faint: #5d6880;
             --blue: #3b82f6; --violet: #7c3aed; --green: #22c55e; }
@@ -69,6 +70,7 @@
     .done { position: fixed; inset: 0; z-index: 10; background: #0b0f17f2; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .3s; }
     .done.show { opacity: 1; pointer-events: auto; }
     .done .c { text-align: center; }
+    .mark { display: block; width: 104px; height: 104px; margin: -20px auto -16px; } .mark.big { width: 176px; height: 176px; margin: -34px auto -14px; }
     .tick { width: 96px; height: 96px; border-radius: 50%; background: #22c55e22; display: grid; place-items: center; margin: 0 auto 20px; box-shadow: 0 0 0 10px #22c55e0f; }
     .tick svg { width: 46px; height: 46px; color: #4ade80; stroke-dasharray: 30; stroke-dashoffset: 30; }
     .done.show .tick svg { animation: draw .5s .2s ease forwards; } @keyframes draw { to { stroke-dashoffset: 0; } }
@@ -82,6 +84,7 @@
 <body>
   <div class="top"><a href="/settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>Settings</a></div>
   <div class="wrap">
+    <img class="mark" src="/icons/motion/m02-search.svg" alt="">
     <h1>Pair a phone</h1>
     <p class="sub">Takes about 20 seconds. You only do this once per phone.</p>
 
@@ -118,7 +121,7 @@
   </div>
 
   <div class="done" id="done"><div class="c">
-    <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <img class="mark big" id="doneMark" alt="">
     <h2 id="doneT">Paired!</h2>
     <p>Your phone can now control this PC, at home and (with Tailscale) anywhere.</p>
     <button class="primary" onclick="location.href='/settings'">Done</button>
@@ -156,6 +159,7 @@
       const ids = info.clients.map((c) => c.id);
       if (known && ids.some((id) => !known.includes(id))) {
         const c = info.clients.find((x) => !known.includes(x.id));
+        $('doneMark').src = '/icons/motion/m04-connected.svg';
         $('doneT').textContent = (c?.name || 'Phone') + ' is paired!';
         $('done').classList.add('show');
         ['s1', 's2', 's3'].forEach((s) => { $(s).className = 'step done'; });

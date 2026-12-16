@@ -1038,3 +1038,7 @@ button.wrow:active { border-color: var(--green); }
 .sseg { width: 70%; }
 .sseg .wsegb { font-size: 10.5px; padding: 7px 2px; }
 .fbtn.sdanger { color: var(--red); border-color: #F8717155; display: inline-flex; gap: 6px; align-items: center; }
+
+/* animated Terminal Deck icon in the top bar while the pc is away */
+.zb-mark { width: 36px; height: 36px; margin: -9px -4px -9px -8px; display: none; }
+.z.offline .zb-mark[src] { display: block; }
