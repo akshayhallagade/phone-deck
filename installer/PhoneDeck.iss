@@ -49,12 +49,13 @@ Source: "stage\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createa
 [Icons]
 Name: "{autoprograms}\Phone Deck"; Filename: "{app}\Phone Deck.exe"; Comment: "Phone Deck settings"
 Name: "{autodesktop}\Phone Deck"; Filename: "{app}\Phone Deck.exe"; Tasks: desktopicon
+; start at sign-in: the app starts Phone Deck in the background (shows as "Phone Deck" in Task Manager > Startup apps)
+Name: "{userstartup}\Phone Deck"; Filename: "{app}\Phone Deck.exe"; Parameters: "--startup"; Comment: "Starts Phone Deck in the background"; Tasks: startup
 
 [Run]
 ; allow Phone Deck's own node.exe on home (private) networks, only when installing as admin
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Phone Deck"" dir=in action=allow program=""{app}\node\node.exe"" profile=private"; Flags: runhidden; Check: IsAdminInstallMode
-Filename: "{sys}\wscript.exe"; Parameters: """{code:StartupFile}"""; Flags: nowait; Tasks: startup
-Filename: "{sys}\wscript.exe"; Parameters: """{app}\start-hidden.vbs"""; Flags: nowait; Check: not WizardIsTaskSelected('startup')
+Filename: "{app}\Phone Deck.exe"; Parameters: "--startup"; Flags: nowait
 Filename: "{app}\Phone Deck.exe"; Parameters: "pair"; Description: "Open Phone Deck and pair a phone"; Flags: postinstall nowait skipifsilent
 
 [UninstallRun]
@@ -65,11 +66,6 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 Type: filesandordirs; Name: "{app}"
 
 [Code]
-function StartupFile(Param: String): String;
-begin
-  Result := ExpandConstant('{userstartup}\Phone Deck.vbs');
-end;
-
 // a running Phone Deck locks its files: stop it before copying (it is started again at the end)
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer;
@@ -80,24 +76,8 @@ begin
   Result := '';
 end;
 
-procedure CurStepChanged(CurStep: TSetupStep);
-var Line: String;
-begin
-  if CurStep = ssPostInstall then
-  begin
-    Line := 'CreateObject("WScript.Shell").Run """' + ExpandConstant('{app}\node\node.exe') + '"" ""' + ExpandConstant('{app}\app\src\run.js') + '"" --no-open", 0, False';
-    // start at sign-in (also how "Restart" in the tray works)
-    if WizardIsTaskSelected('startup') then SaveStringToFile(StartupFile(''), Line + #13#10, False);
-    SaveStringToFile(ExpandConstant('{app}\start-hidden.vbs'), Line + #13#10, False);
-  end;
-end;
-
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-var Txt: AnsiString;
 begin
-  // remove start-at-sign-in only if it starts THIS copy (another Phone Deck, e.g. a developer copy, keeps its own)
-  if (CurUninstallStep = usUninstall) and LoadStringFromFile(StartupFile(''), Txt) and (Pos(Lowercase(ExpandConstant('{app}')), Lowercase(String(Txt))) > 0) then
-    DeleteFile(StartupFile(''));
   if (CurUninstallStep = usPostUninstall) and DirExists(ExpandConstant('{userappdata}\PhoneDeck')) then
     // SuppressibleMsgBox: a silent uninstall (/SUPPRESSMSGBOXES) answers No and keeps the data.
     // (A plain MsgBox answered Yes there and deleted it: never again.)

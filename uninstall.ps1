@@ -17,8 +17,12 @@ if ($procs) { Would "stop $(@($procs).Count) running process(es)"; if (-not $Che
 else { Info 'not running' }
 
 Step 'Start at sign-in'
-$startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Phone Deck.vbs'
-if (Test-Path $startup) { Would "delete $startup"; if (-not $Check) { Remove-Item $startup } } else { Info 'not set up' }
+$found = $false
+foreach ($f in 'Phone Deck.lnk', 'Phone Deck.vbs') {
+  $startup = Join-Path ([Environment]::GetFolderPath('Startup')) $f
+  if (Test-Path $startup) { $found = $true; Would "delete $startup"; if (-not $Check) { Remove-Item $startup } }
+}
+if (-not $found) { Info 'not set up' }
 
 Step 'Start menu and desktop shortcuts'
 foreach ($l in (Join-Path ([Environment]::GetFolderPath('Programs')) 'Phone Deck.lnk'), (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Phone Deck.lnk')) {

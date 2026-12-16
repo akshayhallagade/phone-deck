@@ -30,7 +30,9 @@ function createTray({ onPair, onSettings, onRestart, onLog, onQuit }) {
 }
 
 /** The file that starts Phone Deck at sign-in, used by "Restart". */
-const startupFile = () => path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Phone Deck.vbs');
+// Phone Deck.lnk (opens "Phone Deck.exe --startup") when the app is built, else the older Phone Deck.vbs.
+const startupDir = () => path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
+const startupFile = () => ['Phone Deck.lnk', 'Phone Deck.vbs'].map((f) => path.join(startupDir(), f)).find((f) => fs.existsSync(f)) || path.join(startupDir(), 'Phone Deck.lnk');
 const hasStartup = () => fs.existsSync(startupFile());
 
 module.exports = { createTray, startupFile, hasStartup };

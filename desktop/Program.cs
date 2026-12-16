@@ -21,6 +21,8 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        // at sign-in (Startup folder shortcut): start Phone Deck in the background, no window
+        if (Array.IndexOf(args, "--startup") >= 0) { StartAgent(); return; }
         string page = args.Length > 0 && args[0].Trim('/').ToLowerInvariant() == "pair" ? "pair" : "settings";
         // one window at a time: a second start tells the first one which page to show, then leaves
         using var mine = new Mutex(true, "PhoneDeck.Desktop", out bool first);
@@ -32,6 +34,22 @@ static class Program
     }
 
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+
+    /// Starts Phone Deck (src\run.js) hidden. Installed: {app}\node\node.exe + {app}\app. Project folder: node from PATH, two folders up.
+    /// If it's already running, the new copy notices and closes itself.
+    static void StartAgent()
+    {
+        var dir = AppDomain.CurrentDomain.BaseDirectory;
+        var bundled = Path.Combine(dir, "node", "node.exe");
+        var installed = File.Exists(bundled);
+        var root = installed ? Path.Combine(dir, "app") : Path.GetFullPath(Path.Combine(dir, "..", ".."));
+        try
+        {
+            Process.Start(new ProcessStartInfo(installed ? bundled : "node.exe", "\"" + Path.Combine(root, "src", "run.js") + "\" --no-open")
+            { WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true });
+        }
+        catch { }
+    }
 
     class DeckWindow : Form
     {
@@ -100,11 +118,7 @@ static class Program
         void Go() => web.CoreWebView2?.Navigate($"http://localhost:{Port}/{page}");
         static bool IsOurs(string u) => u.StartsWith($"http://localhost:{Port}/") || u.StartsWith($"http://127.0.0.1:{Port}/") || u.StartsWith("data:") || u == "about:blank";
         static void Open(string u) { try { Process.Start(new ProcessStartInfo(u) { UseShellExecute = true }); } catch { } }
-        static void StartAgent()
-        {
-            var vbs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Phone Deck.vbs");
-            if (File.Exists(vbs)) Open(vbs);
-        }
+
 
         // dark title bar, to match the page
         protected override void OnHandleCreated(EventArgs e)

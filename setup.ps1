@@ -33,7 +33,15 @@ Set sh = CreateObject("WScript.Shell")
 sh.CurrentDirectory = "$here"
 sh.Run "node src\run.js --no-open", 0, False
 "@
-if ((Test-Path $startup) -and (((Get-Content $startup -Raw) -replace "`r").Trim() -eq ($vbs -replace "`r").Trim())) { Info 'already set up' }
+$appExe = Join-Path $here 'desktop\publish\Phone Deck.exe'
+$lnkStart = Join-Path ([Environment]::GetFolderPath('Startup')) 'Phone Deck.lnk'
+if (Test-Path $appExe) {
+  # the Phone Deck app itself starts it ("Phone Deck" with its icon in Task Manager > Startup apps)
+  if (Test-Path $lnkStart) { Info 'already set up (Phone Deck app)' }
+  else { Would "create $lnkStart"; if (-not $Check) { $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($lnkStart); $sc.TargetPath = $appExe; $sc.Arguments = '--startup'; $sc.WorkingDirectory = Split-Path $appExe; $sc.Description = 'Starts Phone Deck in the background'; $sc.Save() } }
+  if (Test-Path $startup) { Would "remove the older $startup"; if (-not $Check) { Remove-Item $startup } }
+}
+elseif ((Test-Path $startup) -and (((Get-Content $startup -Raw) -replace "`r").Trim() -eq ($vbs -replace "`r").Trim())) { Info 'already set up' }
 else { Would "write $startup"; if (-not $Check) { New-Item -ItemType Directory -Force "$env:APPDATA\PhoneDeck" | Out-Null; Set-Content -Path $startup -Value $vbs -Encoding ASCII } }
 
 Step 'Phone Deck app: Start menu and desktop shortcuts'

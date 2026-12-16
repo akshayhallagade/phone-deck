@@ -545,7 +545,7 @@ server.listen(PORT, '0.0.0.0', async () => {
         if (process.env.PD_SUPERVISED) { tray.stop(); return process.exit(75); } // src/run.js starts it again
         if (!hasStartup()) return tray.note('Restart', 'Start Phone Deck again with start.bat (no sign-in start-up file found).');
         // start again 2 s after this copy has let go of the port
-        require('child_process').spawn('cmd.exe', ['/d', '/c', `timeout /t 2 /nobreak >nul & wscript.exe "${startupFile()}"`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+        require('child_process').spawn('cmd.exe', ['/d', '/c', `timeout /t 2 /nobreak >nul & start "" "${startupFile()}"`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
         shutdown();
       },
       onQuit: shutdown,
