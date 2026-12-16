@@ -1042,3 +1042,4 @@ button.wrow:active { border-color: var(--green); }
 /* animated Terminal Deck icon in the top bar while the pc is away */
 .zb-mark { width: 36px; height: 36px; margin: -9px -4px -9px -8px; display: none; }
 .z.offline .zb-mark[src] { display: block; }
+.wnone-more { background: none; border: 0; color: var(--dim); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; padding: 8px; margin-top: 4px; }

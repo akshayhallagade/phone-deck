@@ -428,19 +428,24 @@ function zWeb(stage, ctx) {
   const P = prof?.dir;
   const key = (k, text) => { vibrate(8); dispCall({ op: 'webkey', key: k, text }, () => setTimeout(webTabNow, 500)); };
 
+  if (list.some((b) => b.on)) Z.webPickAll = false; // next time none is open, start with the one-button view again
   // No browser open on the PC: just the browsers, big, in the middle. Tap one to open it.
   if (Z.webBrowsers && list.length && !list.some((b) => b.on)) {
     const box = div('wnone');
     box.append(div('dim small', 'no browser open on the pc'));
     const row = div('wnone-row');
-    for (const b of list) {
+    // the browser used before: just one button to open it ("other browsers" shows them all)
+    const last = !Z.webPickAll && list.find((b) => b.id === LS.get('webB', ''));
+    for (const b of last ? [last] : list) {
       const btn = el('button', 'wnone-b' + (Z.webOpening === b.id ? ' busy' : ''));
       if (b.icon) { const im = el('img', 'wnicon'); im.src = b.icon; im.alt = ''; btn.append(im); }
       btn.append(span('', Z.webOpening === b.id ? 'opening…' : b.name));
       btn.onclick = () => { vibrate(10); askLaunch(b, () => { LS.set('webB', b.id); Z.webOpening = b.id; renderZone(); setTimeout(() => { Z.webOpening = null; renderZone(); }, 6000); }); };
       row.append(btn);
     }
-    box.append(row); stage.append(box);
+    box.append(row);
+    if (last && list.length > 1) { const more = el('button', 'wnone-more', 'other browsers'); more.onclick = () => { vibrate(6); Z.webPickAll = true; renderZone(); }; box.append(more); }
+    stage.append(box);
     webSitesPanel(ctx, B, P);
     return;
   }
