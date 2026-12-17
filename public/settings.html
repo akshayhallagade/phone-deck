@@ -40,7 +40,7 @@
     .wrap { max-width: 860px; margin: 0 auto; padding: 30px 36px 60px; }
     h1 { font: 600 26px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0 0 4px; }
     .sub { color: var(--dim); margin: 0 0 22px; }
-    section { scroll-margin-top: 24px; margin-bottom: 30px; }
+    section { scroll-margin-top: 24px; margin-bottom: 30px; } main section:not(.cur) { display: none; } section > h2:first-child { font-size: 22px; margin-top: 4px; }
     h2 { font: 600 15px "Segoe UI Variable Display", "Segoe UI", sans-serif; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
     h2 .sp { flex: 1; }
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
@@ -86,7 +86,7 @@
     .gform #gName { flex: 2 1 200px; } .gform #gLink { flex: 3 1 260px; } .gsel { flex: 0 0 170px; }
     .gtools { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; } .gtabs { display: flex; gap: 6px; }
     .gtabs button { padding: 5px 11px; font-size: 12.5px; } .gtabs button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
-    .glist { max-height: 460px; overflow-y: auto; }
+    .glist { max-height: calc(100vh - 260px); overflow-y: auto; }
     .grow { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-top: 1px solid var(--line); } .grow:first-child { border-top: 0; }
     .grow b { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .grow.off b { color: var(--faint); text-decoration: line-through; }
@@ -445,14 +445,17 @@
   };
   $('reload').onclick = loadLog;
   $('probClear').onclick = async () => { await fetch('/api/local/problems/clear', { method: 'POST' }); toast('Cleared'); load(); };
-  // left menu: highlight the section in view
+  // left menu: one screen at a time (remembered, and the address #name opens that screen)
   const links = [...document.querySelectorAll('nav a[href^="#"]')];
-  $('main').addEventListener('scroll', () => {
-    let cur = 'home';
-    for (const a of links) { const s = $(a.hash.slice(1)); if (!s.hidden && s.getBoundingClientRect().top < 160) cur = s.id; }
-    links.forEach((a) => a.classList.toggle('on', a.hash === '#' + cur));
-  });
-  links.forEach((a) => a.onclick = (e) => { e.preventDefault(); $(a.hash.slice(1)).scrollIntoView(); });
+  function screen(id) {
+    if (!$(id) || $(id).tagName !== 'SECTION') id = 'home';
+    document.querySelectorAll('main section').forEach((x) => x.classList.toggle('cur', x.id === id));
+    links.forEach((a) => a.classList.toggle('on', a.hash === '#' + id));
+    $('main').scrollTop = 0; history.replaceState(null, '', '#' + id); localStorage.setItem('pdScreen', id);
+    if (id === 'log') loadLog(); if (id === 'games') loadGames(); if (id === 'stores') loadStores();
+  }
+  links.forEach((a) => a.onclick = (e) => { e.preventDefault(); screen(a.hash.slice(1)); });
+  screen(location.hash.slice(1) || localStorage.getItem('pdScreen') || 'home');
   document.addEventListener('contextmenu', (e) => { if (!e.target.closest('pre, .val')) e.preventDefault(); });
   document.querySelector('.wrap').classList.add('fade');
   load(); loadLog(); loadApk(); setInterval(load, 5000);
