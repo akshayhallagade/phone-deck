@@ -203,6 +203,8 @@ async function tsSameOwner(ip) {
   const mine = me?.Self?.UserID; const theirs = who?.Node?.User;
   return !!mine && mine === theirs && who?.UserProfile?.ID === mine && !(who.Node.Tags || []).length;
 }
+const pairAsks = new Map(); // Wi-Fi "Allow on the PC" requests: id -> { ip, name, at, token?, denied? }
+const isPrivate = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
 const allowedFrom = (req) => isLocal(req) || !store.getSettings().tailscaleOnly || isTailscale(req.socket.remoteAddress);
 
 async function handleHttp(req, res) {
@@ -212,14 +214,44 @@ async function handleHttp(req, res) {
 
   try {
     // --- pairing endpoints
+    if (p === '/api/pair/wait') { // the phone waits here while you decide on the PC
+      const ask = pairAsks.get(url.searchParams.get('id') || '');
+      if (!ask || ask.ip !== String(req.socket.remoteAddress).replace(/^::ffff:/, '')) return send(res, 404, { error: 'No longer waiting. Try again.' });
+      if (ask.denied) { pairAsks.delete(ask.id); return send(res, 403, { error: 'Denied on the PC' }); }
+      if (ask.token) { pairAsks.delete(ask.id); return send(res, 200, { token: ask.token, name: ask.name }); }
+      return send(res, 202, { wait: ask.id });
+    }
     if (p === '/api/pair' && req.method === 'POST') {
       const body = await readBody(req);
-      if (body.auto) { // no PIN: only for your own Tailscale devices
-        if (!await tsSameOwner(req.socket.remoteAddress)) return send(res, 403, { error: 'Enter the PIN shown on the PC' });
-        const { token, client } = store.addClient(body.name);
-        console.log(`Paired new device over Tailscale (same account): ${client.name}`);
-        tray?.note('New phone paired', `${client.name} paired by itself: it's on your Tailscale account. Not you? Click here, then remove it.`);
-        return send(res, 200, { token, name: client.name });
+      if (body.auto) { // no PIN: your own Tailscale devices; on Wi-Fi it depends on settings › Connection › "Pairing on Wi-Fi"
+        const ip = String(req.socket.remoteAddress).replace(/^::ffff:/, '');
+        const name = String(body.name || 'Phone').slice(0, 40);
+        if (await tsSameOwner(ip)) {
+          const { token, client } = store.addClient(name);
+          console.log(`Paired new device over Tailscale (same account): ${client.name}`);
+          tray?.note('New phone paired', `${client.name} paired by itself: it's on your Tailscale account. Not you? Click here, then remove it.`);
+          return send(res, 200, { token, name: client.name });
+        }
+        const mode = isTailscale(ip) ? 'pin' : store.getSettings().wifiPair || 'allow';
+        if (mode === 'open' && isPrivate(ip)) {
+          const { token, client } = store.addClient(name);
+          console.log(`Paired new device on Wi-Fi without a check: ${client.name}`);
+          tray?.note('New phone paired', `${client.name} paired on Wi-Fi with no PIN. Not you? Click here, then remove it.`);
+          return send(res, 200, { token, name: client.name });
+        }
+        if (mode === 'allow' && isPrivate(ip)) {
+          for (const [k, v] of pairAsks) if (v.at < Date.now() - 120000) pairAsks.delete(k);
+          let ask = [...pairAsks.values()].find((a) => a.ip === ip);
+          if (!ask) {
+            if (pairAsks.size >= 3) return send(res, 429, { error: 'Too many phones asking. Try again in 2 minutes.' });
+            ask = { id: crypto.randomBytes(12).toString('hex'), ip, name, at: Date.now() }; pairAsks.set(ask.id, ask);
+            console.log(`Phone asking to pair on Wi-Fi: ${name}`);
+            tray?.note('A phone wants to pair', `${name} is asking. Open Phone Deck to Allow or Deny.`);
+            appWindow(`http://localhost:${PORT}/settings`);
+          }
+          return send(res, 202, { wait: ask.id });
+        }
+        return send(res, 403, { error: 'Enter the PIN shown on the PC' });
       }
       const result = checkPin(req.socket.remoteAddress, String(body.pin || '').replace(/\D/g, ''));
       if (!result.ok) return send(res, 403, { error: result.error });
@@ -285,7 +317,8 @@ async function handleHttp(req, res) {
         return send(res, 200, {
           version: pkg.version, host: os.hostname(), uptime: process.uptime(), memMB: Math.round(process.memoryUsage().rss / 1048576),
           supervised: !!process.env.PD_SUPERVISED, port: PORT, tailscale: ts?.address || '', wifi: (lanAddresses().find((a) => !a.virtual) || {}).address || '',
-          tailscaleOnly: !!st.tailscaleOnly, tsAutoPair: st.tsAutoPair !== false, hiddenZones: st.hiddenZones || [],
+          tailscaleOnly: !!st.tailscaleOnly, tsAutoPair: st.tsAutoPair !== false, wifiPair: st.wifiPair || 'allow',
+          pairAsks: [...pairAsks.values()].filter((a) => !a.token && !a.denied && a.at > Date.now() - 120000).map((a) => ({ id: a.id, name: a.name, ip: a.ip })), hiddenZones: st.hiddenZones || [],
           pid: process.pid,
           problems: [...problems].map(([key, p]) => ({ key, ...p })),
           phones: store.listClients().map(({ hash, ...c }) => ({ ...c, online: online().some((w) => w.clientId === c.id) })),
@@ -296,6 +329,7 @@ async function handleHttp(req, res) {
         const patch = {};
         if (typeof b.tailscaleOnly === 'boolean') patch.tailscaleOnly = b.tailscaleOnly;
         if (typeof b.tsAutoPair === 'boolean') patch.tsAutoPair = b.tsAutoPair;
+        if (['allow', 'pin', 'open'].includes(b.wifiPair)) patch.wifiPair = b.wifiPair;
         if (Array.isArray(b.hiddenZones)) patch.hiddenZones = b.hiddenZones.filter((z) => /^[a-z]{2,12}$/.test(z)).slice(0, 20);
         const s = store.saveSettings(patch);
         broadcast({ t: 'settings', settings: s });
@@ -312,6 +346,13 @@ async function handleHttp(req, res) {
         send(res, 200, { ok: true }); tray?.stop(); return setTimeout(() => process.exit(75), 300);
       }
       if (p === '/api/local/new-pin' && req.method === 'POST') { pin = newPin(); printPairing(); return send(res, 200, { pin }); }
+      if (p === '/api/local/pairask' && req.method === 'POST') { // Allow / Deny a phone asking on Wi-Fi
+        const b = await readBody(req); const ask = pairAsks.get(b.id || '');
+        if (!ask || ask.token || ask.denied) return send(res, 200, { error: 'That request is gone' });
+        if (b.allow) { const { token, client } = store.addClient(ask.name); ask.token = token; ask.name = client.name; console.log(`Paired new device on Wi-Fi (allowed on the PC): ${client.name}`); }
+        else ask.denied = true;
+        return send(res, 200, { ok: true });
+      }
       if (p === '/api/local/spotify') { // settings › Accounts: Spotify's sign-in (the token itself never leaves spotify.js)
         if (req.method !== 'POST') return send(res, 200, spotify.status());
         const b = await readBody(req);

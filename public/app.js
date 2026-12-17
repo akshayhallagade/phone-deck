@@ -134,7 +134,18 @@ function showPair(error, pin) {
 async function autoPair() {
   const name = LS.get('deviceName', guessDeviceName());
   try {
-    const res = await fetch('/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto: true, name }) });
+    let res = await fetch('/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto: true, name }) });
+    if (res.status === 202) { // Wi-Fi: waiting for "Allow" on the PC (up to 2 minutes)
+      const { wait } = await res.json();
+      $('#pairError').textContent = 'click allow on your pc… or type the pin';
+      for (let i = 0; i < 60 && !$('#pairScreen').hidden; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        res = await fetch('/api/pair/wait?id=' + wait);
+        if (res.status !== 202) break;
+      }
+      if (!res.ok) { $('#pairError').textContent = res.status === 403 ? '✗ denied on the pc' : ''; return; }
+      $('#pairError').textContent = '';
+    }
     if (!res.ok) return;
     const data = await res.json(); if (!data.token) return;
     state.token = data.token; LS.set('token', data.token); LS.set('deviceName', name); showApp();

@@ -93,6 +93,8 @@
     .gsrc { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line2); color: var(--dim); white-space: nowrap; }
     .gkind { font-size: 12px; color: var(--faint); width: 88px; }
     .grow button { padding: 4px 11px; font-size: 12.5px; }
+.ask { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 18px; border-radius: 12px; border: 1px solid #fbbf2466; background: #fbbf2412; }
+    .ask b { flex: 1; } .ask button.yes { background: var(--green); border-color: var(--green); color: #04130a; font-weight: 600; }
     .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
     .switch span { position: absolute; inset: 0; background: #263045; border: 1px solid #33405a; border-radius: 12px; transition: .18s; cursor: pointer; }
     .switch span::after { content: ''; position: absolute; left: 4px; top: 4px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); transition: .18s; }
@@ -146,6 +148,7 @@
 
 <main id="main">
 <div class="wrap">
+  <div id="askBar"></div>
   <section id="home">
     <h1>Overview</h1>
     <p class="sub">Phone Deck runs in the background and lets your phone control this PC.</p>
@@ -204,6 +207,11 @@
         <div class="ic" style="background:#22c55e1a;color:#4ade80"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M9.5 12l2 2 3.5-4"/></svg></div>
         <div class="t"><b>Pair my own phones without the PIN</b><span>Over Tailscale only, and only phones signed in to the same Tailscale account as this PC. Everything else still needs the PIN.</span></div>
         <label class="switch"><input type="checkbox" id="tsAuto"><span></span></label>
+      </div>
+      <div class="item">
+        <div class="ic" style="background:#3b82f61a;color:#60a5fa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg></div>
+        <div class="t"><b>Pairing on Wi-Fi</b><span id="wpNote"></span></div>
+        <select class="sinp" id="wifiPair" style="flex:0 0 190px"><option value="allow">Click Allow on this PC</option><option value="pin">PIN or QR code only</option><option value="open">No check (not safe)</option></select>
       </div>
     </div>
   </section>
@@ -303,6 +311,21 @@
     // connection
     $('wifi').innerHTML = S.wifi ? esc(S.wifi + ':' + S.port) : '<span class="pill p-dim"><i></i>not on Wi-Fi</span>';
     $('ts').innerHTML = S.tailscale ? esc(S.tailscale + ':' + S.port) : '<span class="pill p-amber"><i></i>off on this PC</span>';
+    $('wifiPair').value = S.wifiPair;
+    $('wpNote').textContent = { allow: 'A new phone on your Wi-Fi asks; you click Allow here. No number to type.', pin: 'A new phone needs the PIN or the QR code (scan fills it in).', open: 'Any phone on the same Wi-Fi pairs with no question: anyone on your Wi-Fi could control this PC.' }[S.wifiPair];
+    $('wpNote').style.color = S.wifiPair === 'open' ? 'var(--red)' : '';
+    const askKey = S.pairAsks.map((a) => a.id).join();
+    if (askKey !== $('askBar').dataset.k) {
+      $('askBar').dataset.k = askKey; $('askBar').innerHTML = '';
+      for (const a of S.pairAsks) {
+        const d = document.createElement('div'); d.className = 'ask';
+        d.innerHTML = '<b>' + esc(a.name) + ' wants to pair with this PC <span class="note">(' + esc(a.ip) + ', your Wi-Fi)</span></b><button class="danger">Deny</button><button class="yes">Allow</button>';
+        const [no, yes] = d.querySelectorAll('button');
+        const go = async (allow) => { await fetch('/api/local/pairask', { method: 'POST', body: JSON.stringify({ id: a.id, allow }) }); toast(allow ? a.name + ' paired' : 'Denied'); load(); };
+        no.onclick = () => go(false); yes.onclick = () => go(true);
+        $('askBar').append(d);
+      }
+    }
     $('tsAuto').checked = S.tsAutoPair; $('tsOnly').checked = S.tailscaleOnly; $('tsOnly').disabled = !S.tailscale && !S.tailscaleOnly;
     // pages (redrawn only when they change, so a click never flickers)
     const key = S.hiddenZones.join();
@@ -439,6 +462,10 @@
     const pre = $('logBox'); pre.textContent = d.lines.join('\n') || '(empty)'; pre.scrollTop = pre.scrollHeight;
   }
   $('tsAuto').onchange = (e) => save({ tsAutoPair: e.target.checked });
+  $('wifiPair').onchange = async (e) => {
+    if (e.target.value === 'open' && !await ask('Pair any phone on Wi-Fi with no check?', 'Anyone on the same Wi-Fi (guests, neighbours, café or office Wi-Fi) could pair and fully control this PC. "Click Allow" is just as quick and safe.', 'Turn it on anyway', true)) { e.target.value = S.wifiPair; return; }
+    save({ wifiPair: e.target.value });
+  };
   $('tsOnly').onchange = async (e) => {
     if (e.target.checked && !await ask('Use Tailscale only?', 'The phone will connect only through Tailscale, also at home.\nIf Tailscale is off on the phone, it can\'t connect until you turn it on (or switch this off here).', 'Turn on')) { e.target.checked = false; return; }
     save({ tailscaleOnly: e.target.checked });
@@ -464,7 +491,7 @@
   screen(location.hash.slice(1) || localStorage.getItem('pdScreen') || 'home');
   document.addEventListener('contextmenu', (e) => { if (!e.target.closest('pre, .val')) e.preventDefault(); });
   document.querySelector('.wrap').classList.add('fade');
-  load(); loadLog(); loadApk(); setInterval(load, 5000);
+  load(); loadLog(); loadApk(); setInterval(load, 2500);
 </script>
 </body>
 </html>
