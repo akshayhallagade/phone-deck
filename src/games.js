@@ -229,7 +229,7 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
       launchers = sf.stores.length ? sf.stores : launcherList(s.root); // your own pinned stores win
       findCovers(lib);
       if (sf.failed) libAt = Date.now() - 50000; // the Start list wasn't ready (PC busy): look again in 10 s, not in a minute
-      steamRoot = s.root; owned = steamOwnedIds(s.root, new Set(s.games.map((g) => g.id))); steamNames(); refreshOwned(new Set(lib.map((g) => g.id)));
+      steamRoot = s.root; if (!accounts?.status().steam.connected) { owned = steamOwnedIds(s.root, new Set(s.games.map((g) => g.id))); steamNames(); } refreshOwned(new Set(lib.map((g) => g.id)));
       if (!sf.failed) libAt = Date.now();
     }
     return lib;

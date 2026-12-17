@@ -28,12 +28,15 @@ function createAccounts({ dataDir, steamRoot }) {
   const cache = { steam: null, steamAt: 0, epic: null, epicAt: 0 };
 
   /** Every Steam account used on this PC, as SteamID64s (the key can read any of them whose game details are public). */
+  // Only the Steam account signed in now (other people's accounts on this PC are left out); remembered for when Steam is closed.
   function steamId() {
     try {
-      const v = fs.readFileSync(path.join(steamRoot() || 'C:\\Program Files (x86)\\Steam', 'config', 'loginusers.vdf'), 'utf8');
-      const users = [...v.matchAll(/"(7656\d{13})"\s*\{([^}]*)\}/g)];
-      return users.length ? users.map((u) => u[1]) : null;
-    } catch { return null; }
+      const out = String(require('child_process').execFileSync('reg', ['query', 'HKCU\\Software\\Valve\\Steam\\ActiveProcess', '/v', 'ActiveUser'], { windowsHide: true, timeout: 3000 }));
+      const acc = parseInt((out.match(/0x([0-9a-f]+)/i) || [])[1] || '0', 16);
+      if (acc && A.steam && A.steam.id !== String(76561197960265728n + BigInt(acc))) { A.steam.id = String(76561197960265728n + BigInt(acc)); save(); }
+      if (acc) return [String(76561197960265728n + BigInt(acc))];
+    } catch { /* Steam not installed */ }
+    return A.steam?.id ? [A.steam.id] : null; // Steam closed: the account it last had
   }
   async function steamOwnedRaw(key, ids) {
     const seen = new Map(); let err;
@@ -95,9 +98,9 @@ function createAccounts({ dataDir, steamRoot }) {
     async connect(store, val) {
       if (store === 'steam') {
         const key = String(val || '').trim(); if (!/^[0-9A-F]{32}$/i.test(key)) throw new Error('A Steam key is 32 letters and numbers');
-        const id = steamId(); if (!id) throw new Error('Sign in to Steam on this PC first');
+        const id = steamId(); if (!id) throw new Error('Open Steam and sign in on this PC first');
         cache.steam = await steamOwnedRaw(key, id); cache.steamAt = Date.now();
-        A.steam = { key }; save(); return { count: cache.steam.length };
+        A.steam = { key, id: id[0] }; save(); return { count: cache.steam.length };
       }
       if (store === 'epic') {
         const code = (String(val || '').match(/[0-9a-f]{32}/i) || [])[0]; if (!code) throw new Error('Paste the authorizationCode Epic showed');
