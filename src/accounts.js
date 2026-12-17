@@ -24,15 +24,23 @@ function createAccounts({ dataDir, steamRoot }) {
   const save = () => fs.writeFileSync(file, JSON.stringify(A));
   const cache = { steam: null, steamAt: 0, epic: null, epicAt: 0 };
 
-  /** The Steam account signed in on this PC (the most recent one), as a SteamID64. */
+  /** Every Steam account used on this PC, as SteamID64s (the key can read any of them whose game details are public). */
   function steamId() {
     try {
       const v = fs.readFileSync(path.join(steamRoot() || 'C:\\Program Files (x86)\\Steam', 'config', 'loginusers.vdf'), 'utf8');
       const users = [...v.matchAll(/"(7656\d{13})"\s*\{([^}]*)\}/g)];
-      return (users.find((u) => /"MostRecent"\s*"1"/i.test(u[2])) || users[0])?.[1] || null;
+      return users.length ? users.map((u) => u[1]) : null;
     } catch { return null; }
   }
-  async function steamOwnedRaw(key, id) {
+  async function steamOwnedRaw(key, ids) {
+    const seen = new Map(); let err;
+    for (const id of ids || []) {
+      try { for (const g of await steamOwnedOne(key, id)) seen.set(g.id, g); } catch (e) { err = err || e; if (/refused/.test(e.message)) throw e; }
+    }
+    if (!seen.size) throw err || new Error('Sign in to Steam on this PC first');
+    return [...seen.values()];
+  }
+  async function steamOwnedOne(key, id) {
     const j = await get(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(key)}&steamid=${id}&include_appinfo=1&include_played_free_games=1&format=json`)
       .catch((e) => { throw new Error(e.status === 401 || e.status === 403 ? 'Steam refused that key' : 'Could not reach Steam'); });
     if (!j?.response?.games) throw new Error('Steam sent no games. In Steam › Profile › Privacy, set "Game details" to Public.');
