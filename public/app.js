@@ -128,7 +128,7 @@ function showPair(error, pin) {
   loadHello();
   discover();
   if (pin && pin.length === 6) setTimeout(() => $('#pairForm').requestSubmit(), 300);
-  else { setTimeout(() => $('#pinInput').focus(), 150); if (!error) autoPair(); }
+  else if (!error) autoPair(); // tap and connect: your phone on Tailscale gets straight in; on Wi-Fi the pc shows Allow
 }
 /** On your own Tailscale account the PC lets this phone in without the PIN; anywhere else this just fails quietly. */
 async function autoPair() {
@@ -252,6 +252,7 @@ $('#pinInput').addEventListener('focus', () => setPin($('#pinInput').value));
 $('#pairForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const pin = $('#pinInput').value.replace(/\D/g, '');
+  if (!pin.length) return autoPair(); // no pin: ask the pc (you click Allow there)
   if (pin.length !== 6) { $('#pairError').textContent = '✗ enter the 6-digit pin shown on the pc'; $('#pinInput').focus(); return; }
   const name = LS.get('deviceName', guessDeviceName());
   $('#pairError').textContent = '';
@@ -274,11 +275,13 @@ $('#pairForm').addEventListener('submit', async (e) => {
   } finally { $('#pairSubmit').disabled = false; }
 });
 $('#scanBtn').onclick = () => native && native.scanQr();
+$('#pinToggle').onclick = () => { $('#manualBox').hidden = !$('#manualBox').hidden; if (!$('#manualBox').hidden) $('#pinInput').focus(); };
 window.onQr = (text) => {
   try {
     const u = new URL(text.includes('://') ? text : 'http://' + text);
     const pin = /pin=(\d{6})/.exec(u.hash)?.[1];
     if (u.host === location.host && pin) { setPin(pin); $('#pairForm').requestSubmit(); return; }
+    if (u.host === location.host) return autoPair(); // this pc's code: ask it (Allow on the pc)
     native.connect(text);
   } catch { $('#pairError').textContent = '✗ that qr code is not a phone deck code'; }
 };

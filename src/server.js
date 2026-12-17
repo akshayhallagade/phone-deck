@@ -299,10 +299,11 @@ async function handleHttp(req, res) {
         const svg = (u) => QRCode.toString(u, { type: 'svg', margin: 1, width: 280 });
         const addresses = await Promise.all(lanAddresses().map(async (a) => {
           const u = `http://${a.address}:${PORT}/`;
-          return { ...a, url: u, qr: await svg(u + '#pin=' + pin) };
+          return { ...a, url: u, qr: await svg(u) }; // no PIN inside: the phone asks, you click Allow
         }));
         return send(res, 200, {
-          url, pin, qr: await svg(url + '#pin=' + pin), addresses,
+          url, pin, qr: await svg(url), addresses,
+          pairAsks: [...pairAsks.values()].filter((a) => !a.token && !a.denied && a.at > Date.now() - 120000).map((a) => ({ id: a.id, name: a.name, ip: a.ip })),
           clients: store.listClients().map(({ hash, ...c }) => ({ ...c, online: online().some((w) => w.clientId === c.id) })),
           dataDir: store.dataDir,
           apk: fs.existsSync(APK_PATH) ? { url: url + 'app.apk', qr: await svg(url + 'app.apk') } : null,

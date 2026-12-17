@@ -32,6 +32,11 @@
     .left { padding: 28px; background: linear-gradient(160deg, #1a2436, #131a26); display: flex; flex-direction: column; align-items: center; gap: 16px; border-right: 1px solid var(--line); }
     .qr { width: 260px; height: 260px; background: #fff; border-radius: 18px; padding: 12px; box-shadow: 0 0 0 6px #ffffff0d, 0 18px 40px #0008; position: relative; }
     .qr svg { width: 100%; height: 100%; display: block; }
+    .pinlink { display: inline-block; margin: 6px 0 10px; color: var(--dim, #8b96a8); font-size: 12.5px; }
+    .pinbox[hidden] { display: none; }
+    .ask { display: flex; align-items: center; gap: 10px; padding: 12px 14px; margin: 8px 0; border-radius: 12px; border: 1px solid #fbbf2466; background: #fbbf2412; }
+    .ask b { flex: 1; } .ask button { border: 1px solid #ffffff22; background: #ffffff0d; color: inherit; padding: 7px 14px; border-radius: 9px; font: inherit; cursor: pointer; }
+    .ask button.yes { background: #22c55e; border-color: #22c55e; color: #04130a; font-weight: 600; }
     .qr::after { content: ''; position: absolute; left: 12px; right: 12px; top: 12px; height: 2px; background: linear-gradient(90deg, transparent, var(--blue), transparent); box-shadow: 0 0 12px var(--blue); animation: scan 2.6s ease-in-out infinite; opacity: .8; }
     @keyframes scan { 0%, 100% { top: 14px; } 50% { top: calc(100% - 16px); } }
     .hint { color: var(--dim); font-size: 12.5px; text-align: center; max-width: 260px; }
@@ -91,7 +96,7 @@
     <div class="steps">
       <div class="step" id="s1"><i>1</i><span>Get the app</span></div><div class="bar"></div>
       <div class="step on" id="s2"><i>2</i><span>Scan</span></div><div class="bar"></div>
-      <div class="step" id="s3"><i>3</i><span>Enter PIN</span></div>
+      <div class="step" id="s3"><i>3</i><span>Allow</span></div>
     </div>
 
     <div class="main">
@@ -104,10 +109,12 @@
       <div class="right">
         <ol class="how">
           <li><div><b>Open Phone Deck on your phone</b><br><span>Phone on the same Wi-Fi as this PC, or Tailscale switched on.</span></div></li>
-          <li><div><b>Tap "scan qr" and scan the code</b><br><span>Or type the address under the code.</span></div></li>
-          <li><div><b>Type this PIN on the phone</b><br><span>It works once, for one phone.</span></div></li>
+          <li><div><b>Tap this PC in the list</b><br><span>Not listed? Tap "scan qr" and scan the code.</span></div></li>
+          <li><div><b>Click Allow here</b><br><span>Your own phones on Tailscale connect by themselves.</span></div></li>
         </ol>
-        <div class="pinbox">
+        <div id="asks"></div>
+        <a href="#" id="showPin" class="pinlink">use a PIN instead</a>
+        <div class="pinbox" id="pinBox" hidden>
           <div class="pinlabel">PIN<span class="sp"></span><button id="newPin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>New PIN</button></div>
           <div class="digits" id="pin"></div>
         </div>
@@ -151,6 +158,19 @@
         if (lastPin) { $('pin').classList.remove('flash'); void $('pin').offsetWidth; $('pin').classList.add('flash'); }
         lastPin = info.pin;
       }
+      // phones asking right now: Allow / Deny here
+      const ak = (info.pairAsks || []).map((a) => a.id).join();
+      if (ak !== $('asks').dataset.k) {
+        $('asks').dataset.k = ak; $('asks').innerHTML = '';
+        for (const a of info.pairAsks || []) {
+          const d = document.createElement('div'); d.className = 'ask';
+          d.innerHTML = '<b>' + esc(a.name) + ' wants to pair</b><button>Deny</button><button class="yes">Allow</button>';
+          const [no, yes] = d.querySelectorAll('button');
+          const go = async (allow) => { await fetch('/api/local/pairask', { method: 'POST', body: JSON.stringify({ id: a.id, allow }) }); load(); };
+          no.onclick = () => go(false); yes.onclick = () => go(true);
+          $('asks').append(d);
+        }
+      }
       $('apkBox').hidden = !info.apk;
       if (info.apk) $('apkQr').innerHTML = info.apk.qr;
       const n = info.clients.length;
@@ -166,6 +186,7 @@
       }
       known = ids;
     }
+    $('showPin').onclick = (e) => { e.preventDefault(); $('pinBox').hidden = !$('pinBox').hidden; };
     $('newPin').onclick = async () => { await fetch('/api/local/new-pin', { method: 'POST' }); load(); };
     document.addEventListener('contextmenu', (e) => { if (!e.target.closest('.addr')) e.preventDefault(); });
     load(); setInterval(load, 2000);

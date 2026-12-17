@@ -20,13 +20,13 @@
       <img class="pair-mark" id="pairMark" src="/icons/motion/m02-search.svg" alt="">
       <div class="pair-meta" id="pairMeta">phone-deck · first run</div>
       <h1>pair --with-pc<span class="block-cursor"></span></h1>
-      <p class="lead">Open Phone Deck on your Windows PC, then pick it below or scan its code.</p>
+      <p class="lead">Tap your PC below, then click Allow on the PC.</p>
       <section class="pc-list">
         <div class="sec-row"><div class="sec" id="pcFoundLabel">// wifi · looking for pcs…</div><button type="button" id="rescanBtn" class="icon-only" aria-label="Scan again" data-icon="refresh" data-size="16"></button></div>
         <div id="pcFound" class="pc-list"></div>
       </section>
-      <div class="divider"><span></span>or pair manually<span></span></div>
-      <div class="manual">
+      <button type="button" class="linkish" id="pinToggle">scan qr or use a pin</button>
+      <div class="manual" id="manualBox" hidden>
         <button type="button" id="scanBtn" class="scan-box" data-icon="qr" data-size="34">scan qr</button>
         <fieldset class="pin-field">
           <legend>pin shown on PC</legend>

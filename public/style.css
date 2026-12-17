@@ -329,7 +329,9 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .65); }
   .pair > .pc-list { grid-row: 4 / span 3; margin-top: 6px; }
   .pair > .divider { display: none; }
   .pair > .manual, .pair > .error, .pair > .cta, .pair > .foot-note { grid-column: 2; }
-  .pair > .manual { grid-row: 1 / span 3; align-self: start; }
+  .pair > .lead { grid-column: 2; grid-row: 1; align-self: end; margin: 0; }
+  .pair > .linkish { grid-column: 2; grid-row: 2; justify-self: start; }
+  .pair > .manual { grid-row: 3; align-self: start; }
   .pair > .error { grid-row: 4; margin: 0; }
   .pair > .cta { grid-row: 5; margin: 0; align-self: start; }
   .pair > .foot-note { grid-row: 6; }
@@ -344,3 +346,5 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .65); }
   .land .grid { grid-auto-rows: 64px; } .land .key { height: 64px; padding: 7px 9px; }
   .land .nav button { padding: 10px 0; }
 }
+.manual[hidden] { display: none; }
+.linkish { background: none; border: 0; color: var(--dim, #8b96a8); font: inherit; font-size: 12px; text-decoration: underline; padding: 4px 0; cursor: pointer; }
