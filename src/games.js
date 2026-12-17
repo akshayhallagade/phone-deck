@@ -171,6 +171,36 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
   let P = (() => { try { return JSON.parse(read(file)) || {}; } catch { return {}; } })(); // { day, today: {id: secs}, last: {id: ms} }
   const save = () => fs.writeFile(file, JSON.stringify(P), () => {});
 
+  // Steam games you own but haven't installed: Steam keeps art for every game in your library (appcache\librarycache\<id>).
+  // Names come from Steam's public store page for each id, once (kept in games.json); DLC, tools and soundtracks are dropped.
+  let owned = []; let steamRoot = '';
+  function steamOwnedIds(root, installed) {
+    if (!root) return [];
+    let ents = []; try { ents = fs.readdirSync(path.join(root, 'appcache', 'librarycache')); } catch { return []; }
+    const ids = new Set(ents.map((n) => (n.match(/^(\d+)/) || [])[1]).filter(Boolean));
+    return [...ids].filter((id) => !installed.has('steam:' + id));
+  }
+  let namesBusy = false;
+  async function steamNames() {
+    if (namesBusy) return; namesBusy = true; P.steamApps = P.steamApps || {};
+    try {
+      for (const id of owned.filter((x) => !(x in P.steamApps))) {
+        try {
+          const r = await fetch(`https://store.steampowered.com/api/appdetails?appids=${id}&filters=basic`, { signal: AbortSignal.timeout(6000) });
+          if (r.status === 429) break; // too many asks: carry on next scan
+          const d = (await r.json())?.[id];
+          P.steamApps[id] = d?.success ? { n: d.data.name, t: d.data.type } : { t: 'gone' };
+        } catch { break; } // offline
+        await new Promise((res) => setTimeout(res, 350));
+      }
+      save();
+    } finally { namesBusy = false; }
+  }
+  const ownedList = () => owned.filter((id) => P.steamApps?.[id]?.t === 'game' && !/benchmark|character creator|filmmaker|steamvr|dedicated server|\bsdk\b|demo$/i.test(P.steamApps[id].n)).map((id) => {
+    const c = path.join(steamRoot, 'appcache', 'librarycache', id);
+    return { id: 'steam:' + id, src: 'steam', name: P.steamApps[id].n, cover: [path.join(c, 'library_600x900.jpg'), path.join(steamRoot, 'appcache', 'librarycache', `${id}_library_600x900.jpg`)].find(exists),
+      hero: [path.join(c, 'library_hero.jpg'), path.join(steamRoot, 'appcache', 'librarycache', `${id}_library_hero.jpg`)].find(exists), coverUrl: `https://shared.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900.jpg` };
+  }).sort((a, b) => a.name.localeCompare(b.name));
   let pending = null; // one scan at a time: callers share it
   function list(fresh) {
     if (lib && !fresh && Date.now() - libAt < 60000) return Promise.resolve(lib);
@@ -185,6 +215,7 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
       lib = [...sf.games, ...s.games, ...epic(), ...rest.flat(), ...folderGames().filter((g) => !inStart.has(g.dir.toLowerCase()))].filter((g) => g.name && !seen.has(g.id) && seen.add(g.id));
       launchers = sf.stores.length ? sf.stores : launcherList(s.root); // your own pinned stores win
       findCovers(lib);
+      steamRoot = s.root; owned = steamOwnedIds(s.root, new Set(s.games.map((g) => g.id))); steamNames();
       libAt = Date.now();
     }
     return lib;
@@ -246,7 +277,8 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
     switch (m.op) {
       case 'gameslist': {
         const games = await list(!!m.fresh); const day = new Date().toDateString();
-        return { key: coverKey, launchers: launchers.map((l) => ({ name: l.name, icon: l.icon })), games: games.map((g) => ({ id: g.id, src: g.src, name: g.name, cover: !!g.cover, hero: !!g.hero, icon: g.icon, coverUrl: g.coverUrl || (P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_600x900') : undefined), heroUrl: !g.hero && P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_hero') : undefined, last: Math.max(g.played || 0, P.last?.[g.id] || 0) })), today: P.day === day ? P.today : {} };
+        const library = ownedList().map((g) => ({ id: g.id, src: g.src, name: g.name, cover: !!g.cover, hero: !!g.hero, coverUrl: g.coverUrl }));
+        return { key: coverKey, library, launchers: launchers.map((l) => ({ name: l.name, icon: l.icon })), games: games.map((g) => ({ id: g.id, src: g.src, name: g.name, cover: !!g.cover, hero: !!g.hero, icon: g.icon, coverUrl: g.coverUrl || (P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_600x900') : undefined), heroUrl: !g.hero && P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_hero') : undefined, last: Math.max(g.played || 0, P.last?.[g.id] || 0) })), today: P.day === day ? P.today : {} };
       }
       case 'gamesstate': {
         const [run, pads] = await Promise.all([running(), hub.call('pads').catch(() => [])]);
@@ -263,6 +295,10 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
         return { ok: true };
       }
       case 'gamelauncher': { const l = launchers.find((x) => x.name === m.name); if (!l) throw new Error('Not installed'); if (l.startId) await launchApp(l.startId); else await openTarget(l.open); return { ok: true }; }
+      case 'gameinstall': { // Steam opens its own install window on the pc; nothing downloads until you confirm there
+        const id = String(m.id || '').replace(/^steam:/, ''); if (!/^\d+$/.test(id) || !owned.includes(id)) throw new Error('Not in your Steam library');
+        await openTarget(`steam://install/${id}`); return { ok: true };
+      }
       case 'gameclose': { // the phone asked first
         const pids = (await running()).get(m.id); if (!pids) throw new Error('It is not running');
         if (wins.has(m.id)) { await hub.call('close', wins.get(m.id)); procsAt = 0; return { ok: true }; } // its window closes; the emulator stays for the next game
@@ -277,7 +313,7 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
   /** The cover picture, for /api/cover?id=..&k=.. (only files from the list, only with the key). */
   async function cover(id, key, kind) {
     if (key !== coverKey) return null;
-    const g = (await list()).find((x) => x.id === id);
+    const g = (await list()).find((x) => x.id === id) || ownedList().find((x) => x.id === id);
     return (kind === 'hero' ? g?.hero : g?.cover) || null;
   }
   return { op, tick, cover };

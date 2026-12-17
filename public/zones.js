@@ -1800,15 +1800,15 @@ function dockerImagesView(page) {
 }
 
 /** The shared "are you sure?" box (same look as delete on the files page). */
-function dockerConfirm(title, what, note, yesLabel, fn) {
+function dockerConfirm(title, what, note, yesLabel, fn, icon = 'trash') {
   appSheet('', (sh, close) => {
     sh.classList.add('fconf'); sh.querySelector('.alabel')?.remove();
-    const ic = div('fconf-i'); ic.append(iconSvg('trash', 26));
-    const w = div('fconf-f'); w.append(iconSvg('image', 20), span('fconf-n', what));
+    const ic = div('fconf-i' + (icon === 'trash' ? '' : ' calm')); ic.append(iconSvg(icon, 26));
+    const w = div('fconf-f'); w.append(iconSvg(icon === 'trash' ? 'image' : 'play', 20), span('fconf-n', what));
     sh.append(ic, div('fconf-t', title), w, div('fconf-m', note));
     const row = div('fconf-b');
     const no = el('button', 'fconf-no', 'cancel'); no.onclick = close;
-    const yes = el('button', 'fconf-yes'); yes.append(iconSvg('trash', 15), span('', yesLabel));
+    const yes = el('button', 'fconf-yes' + (icon === 'trash' ? '' : ' calm')); yes.append(iconSvg(icon, 15), span('', yesLabel));
     yes.onclick = () => { vibrate(15); close(); fn(); };
     row.append(no, yes); sh.append(row);
   });
@@ -2964,7 +2964,7 @@ function zGames(stage, ctx) {
   q.oninput = () => { Z.gQ = q.value; fill(); };
   bar.append(q);
   const tab = LS.get('gTab', 'all');
-  for (const t of ['all', 'recent', 'favourites']) { const b = el('button', 'chip' + (t === tab ? ' on' : ''), t); b.onclick = () => { vibrate(6); LS.set('gTab', t); renderZone(); }; bar.append(b); }
+  for (const t of ['all', 'recent', 'favourites', ...(Z.games.library?.length ? ['library'] : [])]) { const b = el('button', 'chip' + (t === tab ? ' on' : ''), t); b.onclick = () => { vibrate(6); LS.set('gTab', t); renderZone(); }; bar.append(b); }
   const gm = el('button', 'chip gm'); gm.append(iconSvg('zap', 14), span('', 'game mode')); gm.onclick = () => { vibrate(8); gameModeSheet(); }; bar.append(gm);
   page.append(bar);
   const grid = div('ggrid'); page.append(grid);
@@ -2975,6 +2975,16 @@ function zGames(stage, ctx) {
     if (tab === 'recent') list = list.filter((g) => g.last).sort((a, b) => b.last - a.last).slice(0, 12);
     else if (tab === 'favourites') list = list.filter((g) => favs.includes(g.id));
     else list = list.sort((a, b) => (favs.includes(b.id) - favs.includes(a.id)) || a.name.localeCompare(b.name));
+    if (tab === 'library') { // owned on Steam, not installed: tap to install (Steam asks on the pc first)
+      const own = (Z.games.library || []).filter((g) => !ql || g.name.toLowerCase().includes(ql));
+      grid.append(div('dim small gx-none', `${own.length} more in your steam library · not installed · tap one to install it`));
+      for (const g of own) {
+        const t = el('button', 'gcard own'); t.append(gameCover(g), span('gc-n', g.name), span('gc-s', 'install'));
+        t.onclick = () => { vibrate(8); dockerConfirm(`install ${g.name}?`, g.name, 'steam opens its install window on the pc. nothing downloads until you confirm there.', 'open steam', () => dispCall({ op: 'gameinstall', id: g.id }, () => toast('steam is opening the install window')), 'download'); };
+        grid.append(t);
+      }
+      return;
+    }
     if (!G.length) { grid.append(gamesEmpty()); return; }
     if (!list.length) grid.append(div('dim pad gx-none', tab === 'favourites' && !ql ? 'tap ☆ on a game to add it here' : tab === 'recent' && !ql ? 'games you play show up here' : 'nothing matches'));
     for (const g of list) {

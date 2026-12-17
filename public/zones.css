@@ -1125,3 +1125,7 @@ body.pc-gaming::after { content: ''; position: fixed; inset: 0; z-index: 70; bac
 .gcov img.gcov-ic { inset: 50% auto auto 50%; width: 46%; height: auto; transform: translate(-50%, -50%); object-fit: contain; filter: drop-shadow(0 4px 10px #000a); }
 .gcov:has(img.gcov-ic)::before { content: none; }
 .gx-store { display: inline-flex; align-items: center; gap: 6px; } .gx-store img { width: 18px; height: 18px; }
+.gcard.own .gcov img { filter: grayscale(.6) brightness(.7); }
+.gcard.own .gc-s { color: var(--cyan); }
+.fconf-i.calm { background: #67E8F918 !important; color: var(--cyan) !important; }
+.fconf-yes.calm { background: var(--cyan) !important; color: #031418 !important; }
