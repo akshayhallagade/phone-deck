@@ -208,7 +208,7 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
         install: `com.epicgames.launcher://apps/${encodeURIComponent(`${g.ns}:${g.cat}:${g.app}`)}?action=install` }));
     } finally { ownedBusy = false; }
   }
-  const ownedList = () => [...steamOwnedList(), ...epicOwned].sort((a, b) => a.name.localeCompare(b.name));
+  const ownedList = () => { const seen = new Set(); return [...steamOwnedList(), ...epicOwned].filter((g) => { const k = norm(g.name); return !seen.has(k) && seen.add(k); }).sort((a, b) => a.name.localeCompare(b.name)); }; // same game in both stores: once (Steam's)
   const steamOwnedList = () => owned.filter((id) => P.steamApps?.[id]?.t === 'game' && !/benchmark|character creator|filmmaker|steamvr|dedicated server|\bsdk\b|demo$/i.test(P.steamApps[id].n)).map((id) => {
     const c = path.join(steamRoot, 'appcache', 'librarycache', id);
     return { id: 'steam:' + id, src: 'steam', name: P.steamApps[id].n, cover: [path.join(c, 'library_600x900.jpg'), path.join(steamRoot, 'appcache', 'librarycache', `${id}_library_600x900.jpg`)].find(exists),

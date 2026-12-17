@@ -43,6 +43,8 @@ function createAccounts({ dataDir, steamRoot }) {
     for (const id of ids || []) {
       try { for (const g of await steamOwnedOne(key, id)) seen.set(g.id, g); } catch (e) { err = err || e; if (/refused/.test(e.message)) throw e; }
     }
+    // free games in your library that were never played: Steam's API leaves them out, so they're listed per account by hand
+    for (const id of ids || []) for (const g of A.steam?.free?.[id] || []) if (!seen.has(g.id)) seen.set(g.id, g);
     if (!seen.size) throw err || new Error('Sign in to Steam on this PC first');
     return [...seen.values()];
   }
