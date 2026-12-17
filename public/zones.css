@@ -1130,3 +1130,9 @@ body.pc-gaming::after { content: ''; position: fixed; inset: 0; z-index: 70; bac
 .fconf-i.calm { background: #67E8F918 !important; color: var(--cyan) !important; }
 .fconf-yes.calm { background: var(--cyan) !important; color: #031418 !important; }
 .gtool.muted { border-color: #F8717188; color: var(--red); background: #F8717114; }
+/* the whole games column scrolls (the top card scrolls away); search + tabs stay pinned at the top */
+.gwrap > .gpage { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.gwrap > .gpage::-webkit-scrollbar { display: none; }
+.gwrap .ggrid { flex: none; overflow: visible; min-height: auto; }
+.gwrap .gxbar { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 4px 0; margin: -4px 0; }
+.gcont { padding: 8px 12px; } .gcont .gcov { width: 52px; } .gcont .gplay { padding: 9px 22px; }
