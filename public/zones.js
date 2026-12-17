@@ -2841,14 +2841,19 @@ setInterval(() => { if (zonesActive() && Z.zone === 'games' && !document.hidden)
 const gameCover = (g) => {
   const box = div('gcov'); box.dataset.letter = g.name.replace(/^(the|a)\s+/i, '').slice(0, 1).toUpperCase();
   const src = g.cover ? `/api/cover?id=${encodeURIComponent(g.id)}&k=${Z.games.key}` : g.coverUrl;
-  if (src) { const im = el('img'); im.loading = 'lazy'; im.alt = ''; im.src = src; const next = [g.coverUrl, g.heroUrl].filter((u) => u && u !== src); im.onerror = () => { const u = next.shift(); if (u) im.src = u; else im.remove(); }; /* portrait art, else the wide banner cropped, else the letter */ box.append(im); }
+  if (!src && g.icon) { const im = el('img', 'gcov-ic'); im.src = g.icon; box.append(im); return box; } // only the app's icon (Google Play Games and the like)
+  if (src) { const im = el('img'); im.loading = 'lazy'; im.alt = ''; im.src = src; const next = [g.coverUrl, g.heroUrl].filter((u) => u && u !== src); im.onerror = () => { const u = next.shift(); if (u) im.src = u; else if (g.icon && im.src !== g.icon) { im.src = g.icon; im.className = 'gcov-ic'; } else im.remove(); }; /* portrait art, else the wide banner cropped, else the letter */ box.append(im); }
   return box;
 };
 const heroBg = (card, g) => { const u = g.hero && Z.games ? `/api/cover?id=${encodeURIComponent(g.id)}&k=${Z.games.key}&kind=hero` : g.heroUrl; if (u) card.style.backgroundImage = `linear-gradient(90deg, #0B0E0Cee 35%, #0B0E0C88), url("${u}")`; };
 /** Buttons that open the game stores installed on the pc. */
 function launcherRow() {
   const row = div('gx-stores');
-  for (const n of Z.games?.launchers || []) { const b = el('button', 'chip', n); b.onclick = () => { vibrate(8); dispCall({ op: 'gamelauncher', name: n }, () => toast('opening ' + n + ' on the pc')); }; row.append(b); }
+  for (const l of Z.games?.launchers || []) {
+    const n = l.name || l; const b = el('button', 'chip gx-store');
+    if (l.icon) { const im = el('img'); im.src = l.icon; im.alt = ''; b.append(im); }
+    b.append(span('', n)); b.onclick = () => { vibrate(8); dispCall({ op: 'gamelauncher', name: n }, () => toast('opening ' + n + ' on the pc')); }; row.append(b);
+  }
   return row;
 }
 /** No games installed: say so plainly and offer the stores. */

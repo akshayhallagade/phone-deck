@@ -144,7 +144,25 @@ function launcherList(steamRoot) {
   return out;
 }
 
-function createGames({ hub, input, parseShortcut, openTarget, dataDir }) {
+const LAUNCHER = /GamingApp|Play Games\\Bootstrapper|EADesktop|\\Steam\.exe$|nvidia|EpicGamesLauncher|Battle\.net|GalaxyClient|RiotClient|Ubisoft|upc\.exe|Rockstar Games Launcher/i;
+/** Your Start menu "Games" folder: games (an .exe or a link like Google Play Games) and the stores you pinned there. */
+async function startFolder(startGames) {
+  const st = await startGames().catch(() => null); if (!st || !st.ids.length) return { games: [], stores: [] };
+  const byId = new Map((st.apps || []).map((a) => [a.id, a]));
+  const games = []; const stores = [];
+  for (const id of st.ids) {
+    const a = byId.get(id); const name = a?.name || path.basename(id).replace(/\.exe$/i, '');
+    if (LAUNCHER.test(id)) { stores.push({ name, icon: a?.icon, startId: id }); continue; }
+    const isPath = /^[A-Za-z]:\\/.test(id);
+    if (isPath && !exists(id)) continue; // shortcut left behind by a removed game
+    const top = isPath && id.match(/^([A-Za-z]:\\(?:My )?Games\\[^\\]+)/i);
+    games.push({ id: 'start:' + id.toLowerCase(), src: /^googleplaygames:/i.test(id) ? 'play games' : 'pc', name: top ? (cleanName(path.basename(top[1])) || name) : name,
+      dir: isPath ? (top ? top[1] : path.dirname(id)) : undefined, startId: id, icon: a?.icon });
+  }
+  return { games, stores };
+}
+
+function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGames, launchApp }) {
   const coverKey = crypto.randomBytes(12).toString('hex'); // the phone gets this with the list; covers need it
   let lib = null; let libAt = 0; let downloads = []; let launchers = [];
   const file = path.join(dataDir, 'games.json');
@@ -158,11 +176,12 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir }) {
   }
   async function scan() {
     {
-      const [s, ...rest] = await Promise.all([steam(), gog(), xbox(), uninstallList()]);
+      const [s, sf, ...rest] = await Promise.all([steam(), startFolder(startGames), gog(), xbox(), uninstallList()]);
       downloads = s.downloads;
       const seen = new Set();
-      lib = [...s.games, ...epic(), ...rest.flat(), ...folderGames()].filter((g) => g.name && !seen.has(g.id) && seen.add(g.id));
-      launchers = launcherList(s.root);
+      const inStart = new Set(sf.games.map((g) => (g.dir || '').toLowerCase()).filter(Boolean));
+      lib = [...sf.games, ...s.games, ...epic(), ...rest.flat(), ...folderGames().filter((g) => !inStart.has(g.dir.toLowerCase()))].filter((g) => g.name && !seen.has(g.id) && seen.add(g.id));
+      launchers = sf.stores.length ? sf.stores : launcherList(s.root); // your own pinned stores win
       findCovers(lib);
       libAt = Date.now();
     }
@@ -174,7 +193,7 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir }) {
   async function findCovers(games) {
     if (coverBusy) return; coverBusy = true; P.covers = P.covers || {};
     try {
-      for (const g of games.filter((x) => !x.cover && !x.coverUrl && !(x.name in P.covers))) {
+      for (const g of games.filter((x) => !x.cover && !x.coverUrl && x.src !== 'play games' && !(x.name in P.covers))) {
         try { P.covers[g.name] = await steamSearch(g.name); } catch { break; } // offline: try again next scan
       }
       save();
@@ -188,7 +207,7 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir }) {
       const q = words.join(' ');
       const r = await fetch('https://store.steampowered.com/api/storesearch/?l=english&cc=us&term=' + encodeURIComponent(q), { signal: AbortSignal.timeout(6000) });
       const items = ((await r.json()).items || []).map((i) => ({ id: i.id, n: norm(i.name) }));
-      const hit = items.find((i) => i.n === q) || items.find((i) => i.n.startsWith(q)) || items[0];
+      const hit = items.find((i) => i.n === q) || items.find((i) => i.n.startsWith(q)); // never a loose match: a wrong cover is worse than none
       if (hit) return hit.id;
       words = words.slice(0, -1);
     }
@@ -220,7 +239,7 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir }) {
     switch (m.op) {
       case 'gameslist': {
         const games = await list(!!m.fresh); const day = new Date().toDateString();
-        return { key: coverKey, launchers: launchers.map((l) => l.name), games: games.map((g) => ({ id: g.id, src: g.src, name: g.name, cover: !!g.cover, hero: !!g.hero, coverUrl: g.coverUrl || (P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_600x900') : undefined), heroUrl: !g.hero && P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_hero') : undefined, last: Math.max(g.played || 0, P.last?.[g.id] || 0) })), today: P.day === day ? P.today : {} };
+        return { key: coverKey, launchers: launchers.map((l) => ({ name: l.name, icon: l.icon })), games: games.map((g) => ({ id: g.id, src: g.src, name: g.name, cover: !!g.cover, hero: !!g.hero, icon: g.icon, coverUrl: g.coverUrl || (P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_600x900') : undefined), heroUrl: !g.hero && P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_hero') : undefined, last: Math.max(g.played || 0, P.last?.[g.id] || 0) })), today: P.day === day ? P.today : {} };
       }
       case 'gamesstate': {
         const [run, pads] = await Promise.all([running(), hub.call('pads').catch(() => [])]);
@@ -229,13 +248,14 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir }) {
       }
       case 'gameplay': {
         const g = (await list()).find((x) => x.id === m.id); if (!g) throw new Error('That game is no longer installed');
-        if (g.open) await openTarget(g.open);
+        if (g.startId) await launchApp(g.startId);
+        else if (g.open) await openTarget(g.open);
         else if (g.exe && exists(g.exe)) spawn(g.exe, g.args || [], { cwd: path.dirname(g.exe), detached: true, stdio: 'ignore' }).unref();
         else throw new Error("Can't find how to start it");
         P.last = P.last || {}; P.last[g.id] = Date.now(); save();
         return { ok: true };
       }
-      case 'gamelauncher': { const l = launchers.find((x) => x.name === m.name); if (!l) throw new Error('Not installed'); await openTarget(l.open); return { ok: true }; }
+      case 'gamelauncher': { const l = launchers.find((x) => x.name === m.name); if (!l) throw new Error('Not installed'); if (l.startId) await launchApp(l.startId); else await openTarget(l.open); return { ok: true }; }
       case 'gameclose': { // the phone asked first
         const pids = (await running()).get(m.id); if (!pids) throw new Error('It is not running');
         for (const pid of pids) execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => {});
