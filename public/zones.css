@@ -1136,3 +1136,11 @@ body.pc-gaming::after { content: ''; position: fixed; inset: 0; z-index: 70; bac
 .gwrap .ggrid { flex: none; overflow: visible; min-height: auto; }
 .gwrap .gxbar { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 4px 0; margin: -4px 0; }
 .gcont { padding: 8px 12px; } .gcont .gcov { width: 52px; } .gcont .gplay { padding: 9px 22px; }
+.zctx .gside { width: auto; overflow: visible; }
+.zctx .gx-stores { flex-direction: column; align-items: stretch; }
+.zctx .gx-stores .chip { justify-content: flex-start; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zctx .gs-h span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zctx .gs { min-width: 0; overflow: hidden; }
+.zctx .gx-stores .chip { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.zctx .gx-stores .chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.zctx .gs-r { display: block; }

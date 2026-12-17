@@ -2901,7 +2901,7 @@ function gamesSide() {
   const S = Z.gst || {}; const G = Z.games?.games || [];
   const card = (icon, title) => { const c = div('scard gs'); const h = div('gs-h'); h.append(iconSvg(icon, 15), span('', title)); c.append(h); box.append(c); return c; };
   const today = Object.entries(S.today || Z.games?.today || {}).sort((a, b) => b[1] - a[1]);
-  const t = card('clock', 'played today');
+  const t = card('clock', 'today');
   if (!today.length) t.append(div('dim small', 'nothing yet'));
   else { t.append(div('gs-big', fmtPlay(today.reduce((a, [, s]) => a + s, 0)))); for (const [id, s] of today.slice(0, 3)) t.append(div('gs-r', (G.find((g) => g.id === id)?.name || id) + ' · ' + fmtPlay(s))); }
   const p = card('battery', 'controller');
@@ -3010,7 +3010,8 @@ function zGames(stage, ctx) {
     }
   }
   fill();
-  const wrap = div('gwrap'); wrap.append(page, div('gside')); stage.append(wrap); gamesSide(); // the side column lives in the page: the edge panel may be hidden
+  const wrap = div('gwrap'); wrap.append(page); stage.append(wrap);
+  ctx.append(div('gside')); gamesSide(); // played today, controller, stores, downloads: in the side panel like the other pages
 }
 
 /** This app's own settings, in the same style as the other pages (opens from Start). */
