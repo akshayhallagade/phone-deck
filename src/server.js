@@ -293,6 +293,14 @@ async function handleHttp(req, res) {
         send(res, 200, { ok: true }); tray?.stop(); return setTimeout(() => process.exit(75), 300);
       }
       if (p === '/api/local/new-pin' && req.method === 'POST') { pin = newPin(); printPairing(); return send(res, 200, { pin }); }
+      if (p === '/api/local/spotify') { // settings › Accounts: Spotify's sign-in (the token itself never leaves spotify.js)
+        if (req.method !== 'POST') return send(res, 200, spotify.status());
+        const b = await readBody(req);
+        if (typeof b.clientId === 'string') { if (!/^[0-9a-f]{32}$/i.test(b.clientId.trim())) return send(res, 200, { error: 'A Spotify Client ID is 32 letters and numbers' }); store.saveSettings({ spotifyClientId: b.clientId.trim() }); }
+        if (b.login) await openTarget(`http://127.0.0.1:${PORT}/spotify/login`);
+        if (b.disconnect) { spotify.logout(); broadcast({ t: 'spotify', op: 'status', ok: true, data: spotify.status() }); }
+        return send(res, 200, spotify.status());
+      }
       if (p === '/api/local/games') { // settings › Games: the whole list, add by hand, hide
         if (req.method !== 'POST') return send(res, 200, await hubMgr.gamesDb());
         try { return send(res, 200, hubMgr.gamesEdit(await readBody(req))); } catch (e) { return send(res, 200, { error: e.message }); }

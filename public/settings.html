@@ -136,7 +136,7 @@
   <a href="#problems" id="navProb" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg><span>Problems</span><em class="badge" id="probN"></em></a>
   <a href="#connection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg><span>Connection</span></a>
   <a href="#pages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Pages</span></a>
-  <a href="#stores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.5" r=".6"/></svg><span>Game stores</span></a>
+  <a href="#stores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.5" r=".6"/></svg><span>Accounts</span></a>
   <a href="#games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Games</span></a>
   <a href="#phones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><span>Phones</span></a>
   <a href="#log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Log</span></a>
@@ -212,9 +212,9 @@
   </section>
 
   <section id="stores">
-    <h2>Game stores</h2>
+    <h2>Accounts</h2>
     <div class="card" id="storeList"></div>
-    <p class="note" style="padding:10px 4px 0">Shows the games you own but haven't installed in the phone's games page › library. The key and the sign-in stay on this PC; nothing is shared with the phone.</p>
+    <p class="note" style="padding:10px 4px 0">Spotify: the media page's library and controls. Steam and Epic: games you own but haven't installed, in the phone's games page › library. Keys and sign-ins stay on this PC; nothing is shared with the phone.</p>
   </section>
 
   <section id="games">
@@ -340,6 +340,25 @@
   async function loadStores() {
     const st = await (await fetch('/api/local/stores')).json().catch(() => null); if (!st) return;
     const box = $('storeList'); box.innerHTML = '';
+    // Spotify first: its own sign-in page opens in your browser (Spotify only accepts this PC as the return address)
+    const sp = await (await fetch('/api/local/spotify')).json().catch(() => ({}));
+    const spPost = (b) => fetch('/api/local/spotify', { method: 'POST', body: JSON.stringify(b) }).then((x) => x.json()).catch(() => ({ error: 'Phone Deck did not answer' }));
+    const sr = document.createElement('div'); sr.className = 'item';
+    sr.innerHTML = '<div class="ic" style="background:#1db95422;color:#1ed760">' + svg('<circle cx="12" cy="12" r="9"/><path d="M7.5 9.5c3-1 6.5-.7 9 .8M8 12.7c2.5-.7 5.3-.4 7.4.8M8.6 15.6c2-.5 4-.3 5.6.6"/>') + '</div>'
+      + '<div class="t"><b>Spotify</b><span>' + (sp.connected ? 'Connected' + (sp.user ? ' as ' + esc(sp.user) : '') : sp.configured ? 'Click "Sign in to Spotify": its page opens in your browser. Come back here after.' : 'Needs your own Spotify Client ID first (free): developer.spotify.com › Create app, redirect URI ' + esc(sp.redirectUri || '')) + '</span></div>'
+      + (sp.connected ? '<span class="pill p-green"><i></i>On</span><button class="danger">Disconnect</button>' : sp.configured ? '<button>Sign in to Spotify</button>' : '');
+    const sf = document.createElement('div'); sf.className = 'sform'; sf.hidden = !!sp.configured;
+    sf.innerHTML = '<input class="sinp" autocomplete="off" spellcheck="false" placeholder="Paste your Spotify Client ID"><button>Save</button>';
+    const sb = sr.querySelector('button');
+    if (sb) sb.onclick = async () => {
+      if (sp.connected) {
+        if (!await ask('Disconnect Spotify?', 'The phone\'s Spotify library and controls stop until you sign in again.', 'Disconnect', true)) return;
+        await spPost({ disconnect: true }); toast('Disconnected'); return loadStores();
+      }
+      await spPost({ login: true }); toast('Opened in your browser'); const t = setInterval(async () => { const s2 = await (await fetch('/api/local/spotify')).json().catch(() => ({})); if (s2.connected) { clearInterval(t); toast('Spotify connected'); loadStores(); } }, 3000); setTimeout(() => clearInterval(t), 180000);
+    };
+    sf.querySelector('button').onclick = async () => { const r = await spPost({ clientId: sf.querySelector('input').value }); if (r.error) return toast(r.error); toast('Saved · now sign in'); loadStores(); };
+    box.append(sr, sf);
     for (const k of Object.keys(STORES)) {
       const d = STORES[k], s = st[k] || {};
       const r = document.createElement('div'); r.className = 'item';
