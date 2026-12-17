@@ -482,7 +482,7 @@ function zWeb(stage, ctx) {
   const dls = Array.isArray(D.dl) ? D.dl : [];
   const active = dls.filter((d) => d.state === 0).length;
   const segs = div('wseg');
-  for (const [id, label] of [['tabs', `tabs${B?.on && D.tabs ? ' · ' + D.tabs.length : ''}`], ['bm', 'bookmarks'], ['dl', active ? `downloads · ${active} ⬇` : 'downloads']]) {
+  for (const [id, label] of [['tabs', `tabs${B?.on && D.tabs ? ' · ' + D.tabs.length : ''}`], ['bm', 'bookmarks'], ['dl', active ? `downloads · ${active} ⬇` : 'downloads'], ['sites', 'sites']]) {
     const s = el('button', 'wsegb' + (W.seg === id ? ' on' : '') + (id === 'dl' && active ? ' busy' : ''), label);
     s.onclick = () => { vibrate(6); W.seg = id; LS.set('webSeg', id); Z.webScroll = 0; Z.tabRects = null; renderZone(); webSoon(); };
     segs.append(s);
@@ -557,6 +557,8 @@ function zWeb(stage, ctx) {
         tabsMotion(grid);
       });
     }
+  } else if (W.seg === 'sites') { // your important sites: open straight in this browser (it starts if it's closed)
+    webSitesPanel(pane, B, P);
   } else if (W.seg === 'bm') {
     if (!B.on) notOpen('bookmarks show while it is open');
     else if (!D.bm) skelRow(8);
@@ -627,18 +629,17 @@ function zWeb(stage, ctx) {
     if (yt) row.append(kb('prev', 'slower', 'shift+comma'), kb('next', 'faster', 'shift+period'), kb('next', 'next video', 'shift+n'));
     const back = el('button', 'chip', 'show tabs'); back.onclick = () => { vibrate(6); Z.webRemote = false; renderZone(); };
     box.append(big, row, back); stage.append(strip, box);
-    webSitesPanel(ctx, B, P);
     return;
   }
   // The picked browser isn't open on the pc: one big button in the middle to open it (the strip above still lists every browser)
-  if (B && !B.on) {
+  if (B && !B.on && W.seg !== 'sites') {
     const box = div('wnone'); box.append(div('dim small', `${B.name} isn't open on the pc`));
     const btn = el('button', 'wnone-b' + (Z.webOpening === B.id ? ' busy' : ''));
     if (B.icon) { const im = el('img', 'wnicon'); im.src = B.icon; im.alt = ''; btn.append(im); }
     btn.append(span('', Z.webOpening === B.id ? 'opening…' : `open ${B.name}`));
     btn.onclick = () => { vibrate(10); Z.webOpening = B.id; launch(B); renderZone(); setTimeout(() => { Z.webOpening = null; renderZone(); }, 6000); };
-    box.append(btn); stage.append(strip, box);
-    webSitesPanel(ctx, B, P);
+    const go = el('button', 'chip', 'or open one of your sites ›'); go.onclick = () => { vibrate(6); W.seg = 'sites'; LS.set('webSeg', 'sites'); renderZone(); };
+    box.append(btn, go); stage.append(strip, box);
     return;
   }
   stage.append(strip, segs, pane);
@@ -672,8 +673,6 @@ function zWeb(stage, ctx) {
   }
   ctx.append(head('keys'), seg('zoom', [['−', 'ctrl+minus'], ['100%', 'ctrl+0'], ['+', 'ctrl+plus']]), seg('scroll', [['⇞ up', 'pageup'], ['⇟ down', 'pagedown']]), tiles);
 
-
-  webSitesPanel(ctx, B, P);
 }
 /** Tab cards: slide each card from where it was to where it is now; new cards pop in (staggered the first time). */
 function tabsMotion(grid) {
@@ -1001,8 +1000,8 @@ function zFiles(stage, ctx) {
 function webSitesPanel(ctx, B, P) {
   const add = el('button', 'nlink', '+ add');
   add.onclick = () => appSheet('add a site', (sh, close) => { const row = nameInput('', (v) => { close(); dispCall({ op: 'webadd', url: v }, (l) => { Z.webSites = l; renderZone(); toast('added'); }); }); row.querySelector('input').placeholder = 'github.com'; row.querySelector('button').textContent = 'add'; sh.append(row); });
-  ctx.append(head('sites', add));
-  const grid = div('wsites');
+  ctx.append(head(`sites${B ? ' · open in ' + B.name : ''}`, add));
+  const grid = div('wsites wsites-big');
   if (!Z.webSites) for (let i = 0; i < 6; i++) grid.append(div('wsite skel-site skel'));
   for (const x of Z.webSites || []) {
     const b = el('button', 'wsite');
@@ -1017,6 +1016,7 @@ function webSitesPanel(ctx, B, P) {
       }));
     grid.append(b);
   }
+  if (Z.webSites && !Z.webSites.length) grid.append(div('dim small pad', 'no sites yet · tap + add'));
   ctx.append(grid, div('dim small', 'tap to open · hold to remove'));
 }
 /** Redraw the web page only when something really changed, and never mid-typing or mid-swipe. */

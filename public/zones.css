@@ -1144,3 +1144,6 @@ body.pc-gaming::after { content: ''; position: fixed; inset: 0; z-index: 70; bac
 .zctx .gx-stores .chip { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
 .zctx .gx-stores .chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .zctx .gs-r { display: block; }
+.wsites-big { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; padding: 6px 0; }
+.wsites-big .wsite { padding: 14px 6px; gap: 8px; }
+.wsites-big .wicon { transform: scale(1.25); }
