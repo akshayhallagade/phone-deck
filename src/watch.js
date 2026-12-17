@@ -28,7 +28,12 @@ function createWatch({ hub, input, parseShortcut, liveUse, broadcast, phones, ga
   let meet = null; let share = null; const jobs = new Map(); let timer = null; let tick = 0;
   const send = (ev, d) => broadcast({ t: 'pcev', ev, ...d });
 
+  let busy = false; // a slow round (busy PC) is skipped, never stacked
   async function step() {
+    if (busy) return; busy = true;
+    try { await round(); } finally { busy = false; }
+  }
+  async function round() {
     tick++;
     try {
       const [mic, cam] = await Promise.all([liveUse('microphone'), liveUse('webcam')]);

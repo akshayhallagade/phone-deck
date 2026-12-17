@@ -11,8 +11,8 @@ const vdf = (t, k) => (t.match(new RegExp(`"${k}"\\s+"([^"]*)"`, 'i')) || [])[1]
 const exists = (f) => { try { return fs.statSync(f).isFile(); } catch { return false; } };
 
 /** `reg query <key> /s` as [{ key, v: { name: value } }]. */
-function reg(key) {
-  return new Promise((res) => execFile('reg', ['query', key, '/s'], { windowsHide: true, maxBuffer: 16e6 }, (e, out) => {
+function reg(key, deep = true) { // deep: values of every subkey; else just this key's subkeys and values
+  return new Promise((res) => execFile('reg', ['query', key, ...(deep ? ['/s'] : [])], { windowsHide: true, maxBuffer: 16e6, timeout: 15000 }, (e, out) => {
     const list = []; let cur = null;
     for (const line of String(out || '').split(/\r?\n/)) {
       if (/^HKEY_/.test(line)) { cur = { key: line.trim(), v: {} }; list.push(cur); continue; }
@@ -25,7 +25,7 @@ const UNINSTALL = ['HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstal
 
 async function steam(root) {
   root = root || ((await reg('HKCU\\Software\\Valve\\Steam')).find((k) => /Valve\\Steam$/i.test(k.key))?.v.SteamPath || '').replace(/\//g, '\\');
-  if (!root) return { games: [], downloads: [] };
+  if (!root) return { games: [], downloads: [], root: '' };
   const libs = [...new Set([root, ...[...read(path.join(root, 'steamapps', 'libraryfolders.vdf')).matchAll(/"path"\s+"([^"]+)"/g)].map((m) => m[1].replace(/\\\\/g, '\\'))])];
   const games = []; const downloads = [];
   for (const lib of libs) {
@@ -37,11 +37,12 @@ async function steam(root) {
       if (total > 0 && done < total) downloads.push({ name, done, total });
       const cache = path.join(root, 'appcache', 'librarycache');
       const cover = [path.join(cache, id, 'library_600x900.jpg'), path.join(cache, `${id}_library_600x900.jpg`)].find(exists);
-      games.push({ id: 'steam:' + id, src: 'steam', name, dir: path.join(lib, 'steamapps', 'common', vdf(t, 'installdir')), cover,
+      const hero = [path.join(cache, id, 'library_hero.jpg'), path.join(cache, `${id}_library_hero.jpg`)].find(exists);
+      games.push({ id: 'steam:' + id, src: 'steam', name, dir: path.join(lib, 'steamapps', 'common', vdf(t, 'installdir')), cover, hero,
         coverUrl: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_600x900.jpg`, played: +vdf(t, 'LastPlayed') * 1000 || 0, open: `steam://rungameid/${id}` });
     }
   }
-  return { games, downloads };
+  return { games, downloads, root };
 }
 
 function epic() {
@@ -58,7 +59,7 @@ async function gog() {
 }
 
 async function xbox() {
-  const pk = (await reg('HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages')).map((k) => k.key.split('\\').pop());
+  const pk = (await reg('HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages', false)).map((k) => k.key.split('\\').pop());
   const out = [];
   for (let c = 67; c <= 90; c++) {
     for (const g of dirs(String.fromCharCode(c) + ':\\XboxGames')) {
@@ -95,19 +96,41 @@ async function uninstallList() {
   return out;
 }
 
+/** The game stores installed on this PC, so the phone can open them. */
+function launcherList(steamRoot) {
+  const la = process.env.LOCALAPPDATA || ''; const pf = process.env['ProgramFiles'] || 'C:\\Program Files'; const px = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+  const first = (...f) => f.find(exists);
+  const out = [];
+  if (steamRoot) out.push({ name: 'Steam', open: 'steam://open/games' });
+  const epicExe = first(path.join(la, 'Epic Games', 'Launcher', 'EpicGamesLauncher.exe'), path.join(px, 'Epic Games', 'Launcher', 'Portal', 'Binaries', 'Win64', 'EpicGamesLauncher.exe'));
+  if (epicExe) out.push({ name: 'Epic', open: epicExe });
+  if (fs.existsSync(path.join(la, 'Microsoft', 'WindowsApps', 'Microsoft.GamingApp_8wekyb3d8bbwe'))) out.push({ name: 'Xbox', open: 'shell:AppsFolder\\Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App' });
+  const ea = first(path.join(pf, 'Electronic Arts', 'EA Desktop', 'EA Desktop', 'EADesktop.exe')); if (ea) out.push({ name: 'EA', open: ea });
+  const gogx = first(path.join(px, 'GOG Galaxy', 'GalaxyClient.exe')); if (gogx) out.push({ name: 'GOG', open: gogx });
+  const bn = first(path.join(px, 'Battle.net', 'Battle.net Launcher.exe')); if (bn) out.push({ name: 'Battle.net', open: bn });
+  const riot = first('C:\\Riot Games\\Riot Client\\RiotClientServices.exe'); if (riot) out.push({ name: 'Riot', open: riot });
+  return out;
+}
+
 function createGames({ hub, input, parseShortcut, openTarget, dataDir }) {
   const coverKey = crypto.randomBytes(12).toString('hex'); // the phone gets this with the list; covers need it
-  let lib = null; let libAt = 0; let downloads = [];
+  let lib = null; let libAt = 0; let downloads = []; let launchers = [];
   const file = path.join(dataDir, 'games.json');
   let P = (() => { try { return JSON.parse(read(file)) || {}; } catch { return {}; } })(); // { day, today: {id: secs}, last: {id: ms} }
   const save = () => fs.writeFile(file, JSON.stringify(P), () => {});
 
-  async function list(fresh) {
-    if (!lib || fresh || Date.now() - libAt > 60000) {
+  let pending = null; // one scan at a time: callers share it
+  function list(fresh) {
+    if (lib && !fresh && Date.now() - libAt < 60000) return Promise.resolve(lib);
+    return pending || (pending = scan().finally(() => { pending = null; }));
+  }
+  async function scan() {
+    {
       const [s, ...rest] = await Promise.all([steam(), gog(), xbox(), uninstallList()]);
       downloads = s.downloads;
       const seen = new Set();
       lib = [...s.games, ...epic(), ...rest.flat()].filter((g) => g.name && !seen.has(g.id) && seen.add(g.id));
+      launchers = launcherList(s.root);
       libAt = Date.now();
     }
     return lib;
@@ -137,7 +160,7 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir }) {
     switch (m.op) {
       case 'gameslist': {
         const games = await list(!!m.fresh); const day = new Date().toDateString();
-        return { key: coverKey, games: games.map((g) => ({ id: g.id, src: g.src, name: g.name, cover: !!g.cover, coverUrl: g.coverUrl, last: Math.max(g.played || 0, P.last?.[g.id] || 0) })), today: P.day === day ? P.today : {} };
+        return { key: coverKey, launchers: launchers.map((l) => l.name), games: games.map((g) => ({ id: g.id, src: g.src, name: g.name, cover: !!g.cover, hero: !!g.hero, coverUrl: g.coverUrl, last: Math.max(g.played || 0, P.last?.[g.id] || 0) })), today: P.day === day ? P.today : {} };
       }
       case 'gamesstate': {
         const [run, pads] = await Promise.all([running(), hub.call('pads').catch(() => [])]);
@@ -152,6 +175,7 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir }) {
         P.last = P.last || {}; P.last[g.id] = Date.now(); save();
         return { ok: true };
       }
+      case 'gamelauncher': { const l = launchers.find((x) => x.name === m.name); if (!l) throw new Error('Not installed'); await openTarget(l.open); return { ok: true }; }
       case 'gameclose': { // the phone asked first
         const pids = (await running()).get(m.id); if (!pids) throw new Error('It is not running');
         for (const pid of pids) execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => {});
@@ -163,9 +187,10 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir }) {
     }
   }
   /** The cover picture, for /api/cover?id=..&k=.. (only files from the list, only with the key). */
-  async function cover(id, key) {
+  async function cover(id, key, kind) {
     if (key !== coverKey) return null;
-    return (await list()).find((g) => g.id === id)?.cover || null;
+    const g = (await list()).find((x) => x.id === id);
+    return (kind === 'hero' ? g?.hero : g?.cover) || null;
   }
   return { op, tick, cover };
 }

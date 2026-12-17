@@ -1063,6 +1063,7 @@ body.pc-gaming::after { content: ''; position: fixed; inset: 0; z-index: 70; bac
 .vr-pp { padding: 20px 34px; border-color: #4ADE8088; background: #4ADE8018; color: var(--green); font-size: 12px; }
 
 /* ---------- games page ---------- */
+.gnow[style*="background-image"] { background-size: cover !important; background-position: center !important; }
 .z-games { display: flex; flex-direction: column; overflow: hidden; }
 .gpage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .gnow { display: flex; gap: 14px; padding: 12px; border-radius: 16px; border: 1px solid #4ADE8055; background: linear-gradient(120deg, #4ADE8014, var(--panel-2)); flex: none; }
@@ -1082,9 +1083,9 @@ body.pc-gaming::after { content: ''; position: fixed; inset: 0; z-index: 70; bac
 .gtool { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 10px; }
 .gtool.on { border-color: #4ADE8088; color: var(--green); background: #4ADE8014; }
 .gtool:active { transform: scale(.95); }
-.gbar { display: flex; gap: 6px; align-items: center; flex: none; }
-.gbar .gq { flex: 1; min-width: 0; }
-.gbar .gm { display: flex; gap: 5px; align-items: center; color: var(--amber); border-color: #FBBF2466; }
+.gxbar { display: flex; gap: 6px; align-items: center; flex: none; }
+.gxbar .gq { flex: 1; min-width: 0; }
+.gxbar .gm { display: flex; gap: 5px; align-items: center; color: var(--amber); border-color: #FBBF2466; }
 .ggrid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; align-content: start; padding-bottom: 8px; }
 .gcard { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .gcard:active .gcov { transform: scale(.96); }
@@ -1097,7 +1098,15 @@ body.pc-gaming::after { content: ''; position: fixed; inset: 0; z-index: 70; bac
 .gc-s { font-size: 9px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; margin-top: -3px; }
 .gc-fav { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; background: #000a; color: var(--dim); font-size: 14px; }
 .gc-fav.on { color: var(--amber); }
-.gside { display: flex; flex-direction: column; gap: 10px; }
+.gwrap { flex: 1; min-height: 0; display: flex; gap: 10px; }
+.gwrap > .gpage { min-width: 0; }
+.gside { width: 210px; flex: none; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.gx-stores { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.gside .gx-stores { justify-content: flex-start; } .gside .gx-stores .chip { padding: 5px 10px; font-size: 11px; }
+.gx-none { grid-column: 1 / -1; text-align: center; }
+.gx-empty { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 34px 16px; margin-top: 6px; border: 1px dashed var(--line); border-radius: 16px; text-align: center; }
+.gx-empty-i { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 18px; background: #4ADE8014; color: var(--green); }
+.gx-empty-t { font-size: 16px; font-weight: 700; }
 .gs { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
 .gs-h { display: flex; gap: 6px; align-items: center; color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
 .gs-big { font-size: 24px; font-weight: 700; color: var(--green); }
@@ -1112,3 +1121,4 @@ body.pc-gaming::after { content: ''; position: fixed; inset: 0; z-index: 70; bac
 .gm-c { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 5px; border: 1px solid var(--line); color: var(--amber); font-size: 12px; }
 .gm-a { flex: none; font-weight: 700; font-size: 12px; } .gm-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
 .gm-go { background: var(--amber) !important; color: #1a1200 !important; }
+.gside .gs { border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); }

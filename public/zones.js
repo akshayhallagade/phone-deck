@@ -2844,6 +2844,19 @@ const gameCover = (g) => {
   if (src) { const im = el('img'); im.loading = 'lazy'; im.alt = ''; im.src = src; im.onerror = () => { if (g.coverUrl && im.src !== g.coverUrl) im.src = g.coverUrl; else im.remove(); }; box.append(im); }
   return box;
 };
+const heroBg = (card, g) => { if (g.hero && Z.games) card.style.backgroundImage = `linear-gradient(90deg, #0B0E0Cee 35%, #0B0E0C88), url("/api/cover?id=${encodeURIComponent(g.id)}&k=${Z.games.key}&kind=hero")`; };
+/** Buttons that open the game stores installed on the pc. */
+function launcherRow() {
+  const row = div('gx-stores');
+  for (const n of Z.games?.launchers || []) { const b = el('button', 'chip', n); b.onclick = () => { vibrate(8); dispCall({ op: 'gamelauncher', name: n }, () => toast('opening ' + n + ' on the pc')); }; row.append(b); }
+  return row;
+}
+/** No games installed: say so plainly and offer the stores. */
+function gamesEmpty() {
+  const box = div('gx-empty'); const ic = div('gx-empty-i'); ic.append(iconSvg('box', 34));
+  box.append(ic, div('gx-empty-t', 'no games installed on this pc'), div('dim small', (Z.games?.launchers?.length ? 'install one from a store and it shows up here by itself:' : 'games from steam, epic, xbox, gog, ea, battle.net and riot show up here once installed.')), launcherRow());
+  return box;
+}
 function gamePlay(g) { vibrate(12); toast('starting ' + g.name); dispCall({ op: 'gameplay', id: g.id }, () => setTimeout(gamesPoll, 4000)); }
 function gameCloseAsk(g) {
   dockerConfirm(`close ${g.name}?`, g.name, 'unsaved progress in the game is lost.', 'close game', () => dispCall({ op: 'gameclose', id: g.id }, () => { toast(g.name + ' closed'); setTimeout(gamesPoll, 1500); }));
@@ -2893,6 +2906,7 @@ function gamesSide() {
     r.append(span('', `#${c.n} `), wired ? span('dim', 'wired') : bar, wired ? '' : span('dim', ['empty', 'low', 'half', 'full'][c.level] || ''));
     if (!wired && c.level <= 1) r.classList.add('low'); p.append(r);
   }
+  if (Z.games?.launchers?.length && G.length) card('grid', 'stores').append(launcherRow());
   if (S.downloads?.length) {
     const d = card('download', 'steam downloads');
     for (const x of S.downloads) { const pc = Math.floor(100 * x.done / x.total); const r = div('gs-r', `${x.name} · ${pc}%`); const b = div('gs-prog'); b.append(div('', '')); b.firstChild.style.width = pc + '%'; d.append(r, b); }
@@ -2918,7 +2932,7 @@ function zGames(stage, ctx) {
   const now = G.filter((g) => run.includes(g.id)).sort((a, b) => b.last - a.last)[0] || (Z.gaming ? { name: (state.focus?.title || 'game'), id: '' } : null);
   const last = G.filter((g) => g.last).sort((a, b) => b.last - a.last)[0];
   if (now) {
-    const card = div('gnow'); if (now.id) card.append(gameCover(now));
+    const card = div('gnow'); heroBg(card, now); if (now.id) card.append(gameCover(now));
     const body = div('gnow-b');
     const h = div('gnow-h'); h.append(span('gnow-tag', '● playing'), span('gnow-n', now.name)); body.append(h);
     const stats = div('gtiles'); gameStats(stats); body.append(stats);
@@ -2933,13 +2947,13 @@ function zGames(stage, ctx) {
     body.append(tools); card.append(body); page.append(card);
     if (Z.gMic === undefined) dispCall({ op: 'focusstate' }, (d) => { if (Z.gMic === undefined) { Z.gMic = !!d.muted; if (Z.zone === 'games') renderZone(); } });
   } else if (last) {
-    const card = div('gnow gcont'); card.append(gameCover(last));
+    const card = div('gnow gcont'); heroBg(card, last); card.append(gameCover(last));
     const body = div('gnow-b'); const h = div('gnow-h'); h.append(span('gnow-tag dim', 'continue'), span('gnow-n', last.name)); body.append(h);
     const play = el('button', 'gplay'); play.append(iconSvg('play', 20), span('', 'play')); play.onclick = () => gamePlay(last);
     body.append(play); card.append(body); page.append(card);
   }
   // search, tabs, game mode
-  const bar = div('gbar');
+  const bar = div('gxbar');
   const q = el('input', 'asearch gq'); q.placeholder = `search ${G.length} games`; q.value = Z.gQ || ''; q.enterKeyHint = 'search'; q.autocapitalize = 'off';
   q.onfocus = () => { Z.typing = true; }; q.onblur = () => { setTimeout(() => { Z.typing = false; }, 300); };
   q.oninput = () => { Z.gQ = q.value; fill(); };
@@ -2956,7 +2970,8 @@ function zGames(stage, ctx) {
     if (tab === 'recent') list = list.filter((g) => g.last).sort((a, b) => b.last - a.last).slice(0, 12);
     else if (tab === 'favourites') list = list.filter((g) => favs.includes(g.id));
     else list = list.sort((a, b) => (favs.includes(b.id) - favs.includes(a.id)) || a.name.localeCompare(b.name));
-    if (!list.length) grid.append(div('dim pad', !G.length ? 'no games found on this pc yet · steam, epic, xbox, gog, ea, battle.net and riot games show here once installed' : tab === 'favourites' && !ql ? 'tap ☆ on a game to add it here' : 'nothing matches'));
+    if (!G.length) { grid.append(gamesEmpty()); return; }
+    if (!list.length) grid.append(div('dim pad gx-none', tab === 'favourites' && !ql ? 'tap ☆ on a game to add it here' : tab === 'recent' && !ql ? 'games you play show up here' : 'nothing matches'));
     for (const g of list) {
       const t = el('button', 'gcard' + (run.includes(g.id) ? ' run' : '')); t.append(gameCover(g), span('gc-n', g.name), span('gc-s', g.src));
       const fav = el('span', 'gc-fav' + (favs.includes(g.id) ? ' on' : ''), favs.includes(g.id) ? '★' : '☆');
@@ -2970,8 +2985,8 @@ function zGames(stage, ctx) {
       grid.append(t);
     }
   }
-  fill(); stage.append(page);
-  ctx.append(div('gside')); gamesSide();
+  fill();
+  const wrap = div('gwrap'); wrap.append(page, div('gside')); stage.append(wrap); gamesSide(); // the side column lives in the page: the edge panel may be hidden
 }
 
 /** This app's own settings, in the same style as the other pages (opens from Start). */

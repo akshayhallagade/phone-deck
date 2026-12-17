@@ -305,7 +305,7 @@ async function handleHttp(req, res) {
     // --- smooth live video of one screen (needs a one-time ticket from the logged-in connection)
     if (p === '/api/stream') return stream.serve(req, res, url);
     if (p === '/api/cover') { // a game's cover picture (src/games.js); the key comes with the games list
-      const f = await hubMgr.gameCover(url.searchParams.get('id'), url.searchParams.get('k'));
+      const f = await hubMgr.gameCover(url.searchParams.get('id'), url.searchParams.get('k'), url.searchParams.get('kind'));
       if (!f) return send(res, 404, 'no cover', 'text/plain');
       res.writeHead(200, { 'Content-Type': /\.png$/i.test(f) ? 'image/png' : 'image/jpeg', 'Cache-Control': 'max-age=86400' }); return fs.createReadStream(f).pipe(res);
     }
