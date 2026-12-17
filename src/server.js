@@ -192,6 +192,17 @@ function readBody(req, limit = 10_000) {
 
 // "Tailscale only" (settings window): answer only this PC and Tailscale addresses (encrypted), not plain home Wi-Fi.
 const isTailscale = (ip) => { ip = String(ip).replace(/^::ffff:/, ''); const m = /^100\.(\d+)\./.exec(ip); return (m && m[1] >= 64 && m[1] <= 127) || /^fd7a:115c:a1e0:/i.test(ip); };
+// Tailscale auto-pair: a phone signed in to the same Tailscale account as this PC pairs without the PIN.
+// Asks this PC's own Tailscale ("whois"); shared-in devices and tagged devices belong to other users, so they still need the PIN.
+const TS_EXE = ['C:\\Program Files\\Tailscale\\tailscale.exe', 'tailscale'].find((x) => !x.includes('\\') || fs.existsSync(x));
+const tsJson = (args) => new Promise((res) => require('child_process').execFile(TS_EXE, [args[0], '--json', ...args.slice(1)], { windowsHide: true, timeout: 5000 }, (e, out) => { try { res(JSON.parse(out)); } catch { res(null); } }));
+async function tsSameOwner(ip) {
+  ip = String(ip).replace(/^::ffff:/, '');
+  if (!isTailscale(ip) || store.getSettings().tsAutoPair === false) return false;
+  const [me, who] = await Promise.all([tsJson(['status']), tsJson(['whois', ip])]);
+  const mine = me?.Self?.UserID; const theirs = who?.Node?.User;
+  return !!mine && mine === theirs && who?.UserProfile?.ID === mine && !(who.Node.Tags || []).length;
+}
 const allowedFrom = (req) => isLocal(req) || !store.getSettings().tailscaleOnly || isTailscale(req.socket.remoteAddress);
 
 async function handleHttp(req, res) {
@@ -203,6 +214,13 @@ async function handleHttp(req, res) {
     // --- pairing endpoints
     if (p === '/api/pair' && req.method === 'POST') {
       const body = await readBody(req);
+      if (body.auto) { // no PIN: only for your own Tailscale devices
+        if (!await tsSameOwner(req.socket.remoteAddress)) return send(res, 403, { error: 'Enter the PIN shown on the PC' });
+        const { token, client } = store.addClient(body.name);
+        console.log(`Paired new device over Tailscale (same account): ${client.name}`);
+        tray?.note('New phone paired', `${client.name} paired by itself: it's on your Tailscale account. Not you? Click here, then remove it.`);
+        return send(res, 200, { token, name: client.name });
+      }
       const result = checkPin(req.socket.remoteAddress, String(body.pin || '').replace(/\D/g, ''));
       if (!result.ok) return send(res, 403, { error: result.error });
       const { token, client } = store.addClient(body.name);
@@ -267,7 +285,7 @@ async function handleHttp(req, res) {
         return send(res, 200, {
           version: pkg.version, host: os.hostname(), uptime: process.uptime(), memMB: Math.round(process.memoryUsage().rss / 1048576),
           supervised: !!process.env.PD_SUPERVISED, port: PORT, tailscale: ts?.address || '', wifi: (lanAddresses().find((a) => !a.virtual) || {}).address || '',
-          tailscaleOnly: !!st.tailscaleOnly, hiddenZones: st.hiddenZones || [],
+          tailscaleOnly: !!st.tailscaleOnly, tsAutoPair: st.tsAutoPair !== false, hiddenZones: st.hiddenZones || [],
           pid: process.pid,
           problems: [...problems].map(([key, p]) => ({ key, ...p })),
           phones: store.listClients().map(({ hash, ...c }) => ({ ...c, online: online().some((w) => w.clientId === c.id) })),
@@ -277,6 +295,7 @@ async function handleHttp(req, res) {
         const b = await readBody(req);
         const patch = {};
         if (typeof b.tailscaleOnly === 'boolean') patch.tailscaleOnly = b.tailscaleOnly;
+        if (typeof b.tsAutoPair === 'boolean') patch.tsAutoPair = b.tsAutoPair;
         if (Array.isArray(b.hiddenZones)) patch.hiddenZones = b.hiddenZones.filter((z) => /^[a-z]{2,12}$/.test(z)).slice(0, 20);
         const s = store.saveSettings(patch);
         broadcast({ t: 'settings', settings: s });

@@ -128,7 +128,17 @@ function showPair(error, pin) {
   loadHello();
   discover();
   if (pin && pin.length === 6) setTimeout(() => $('#pairForm').requestSubmit(), 300);
-  else setTimeout(() => $('#pinInput').focus(), 150);
+  else { setTimeout(() => $('#pinInput').focus(), 150); if (!error) autoPair(); }
+}
+/** On your own Tailscale account the PC lets this phone in without the PIN; anywhere else this just fails quietly. */
+async function autoPair() {
+  const name = LS.get('deviceName', guessDeviceName());
+  try {
+    const res = await fetch('/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto: true, name }) });
+    if (!res.ok) return;
+    const data = await res.json(); if (!data.token) return;
+    state.token = data.token; LS.set('token', data.token); LS.set('deviceName', name); showApp();
+  } catch { /* not reachable: the PIN screen stays */ }
 }
 
 function guessDeviceName() {

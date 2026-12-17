@@ -200,6 +200,11 @@
         <div class="t"><b>Tailscale only</b><span>Always encrypted, even at home. Keep Tailscale on on the phone.</span></div>
         <label class="switch"><input type="checkbox" id="tsOnly"><span></span></label>
       </div>
+      <div class="item">
+        <div class="ic" style="background:#22c55e1a;color:#4ade80"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M9.5 12l2 2 3.5-4"/></svg></div>
+        <div class="t"><b>Pair my own phones without the PIN</b><span>Over Tailscale only, and only phones signed in to the same Tailscale account as this PC. Everything else still needs the PIN.</span></div>
+        <label class="switch"><input type="checkbox" id="tsAuto"><span></span></label>
+      </div>
     </div>
   </section>
 
@@ -298,7 +303,7 @@
     // connection
     $('wifi').innerHTML = S.wifi ? esc(S.wifi + ':' + S.port) : '<span class="pill p-dim"><i></i>not on Wi-Fi</span>';
     $('ts').innerHTML = S.tailscale ? esc(S.tailscale + ':' + S.port) : '<span class="pill p-amber"><i></i>off on this PC</span>';
-    $('tsOnly').checked = S.tailscaleOnly; $('tsOnly').disabled = !S.tailscale && !S.tailscaleOnly;
+    $('tsAuto').checked = S.tsAutoPair; $('tsOnly').checked = S.tailscaleOnly; $('tsOnly').disabled = !S.tailscale && !S.tailscaleOnly;
     // pages (redrawn only when they change, so a click never flickers)
     const key = S.hiddenZones.join();
     if (key !== pagesKey) {
@@ -433,6 +438,7 @@
     const d = await (await fetch('/api/local/log')).json();
     const pre = $('logBox'); pre.textContent = d.lines.join('\n') || '(empty)'; pre.scrollTop = pre.scrollHeight;
   }
+  $('tsAuto').onchange = (e) => save({ tsAutoPair: e.target.checked });
   $('tsOnly').onchange = async (e) => {
     if (e.target.checked && !await ask('Use Tailscale only?', 'The phone will connect only through Tailscale, also at home.\nIf Tailscale is off on the phone, it can\'t connect until you turn it on (or switch this off here).', 'Turn on')) { e.target.checked = false; return; }
     save({ tailscaleOnly: e.target.checked });
