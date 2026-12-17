@@ -378,7 +378,7 @@ const tiles = new tilesMod.TileManager({
 
 // ---------------------------------------------------------------- focused app (auto profiles)
 const focus = { app: '', title: '' };
-const GAME_PATH = /\\steamapps\\common\\|\\Epic Games\\|\\XboxGames\\|\\Riot Games\\|\\EA Games\\|\\Ubisoft Game Launcher\\games\\|\\GOG Galaxy\\Games\\|\\Rockstar Games\\|\\Battle\.net\\|\\WindowsApps\\Microsoft\.(Minecraft|MinecraftUWP)/i;
+const GAME_PATH = /^[A-Z]:\\(My )?Games\\|\\steamapps\\common\\|\\Epic Games\\|\\XboxGames\\|\\Riot Games\\|\\EA Games\\|\\Ubisoft Game Launcher\\games\\|\\GOG Galaxy\\Games\\|\\Rockstar Games\\|\\Battle\.net\\|\\WindowsApps\\Microsoft\.(Minecraft|MinecraftUWP)/i;
 const NOT_GAME = /^(chrome|msedge|firefox|brave|opera|vivaldi|explorer|vlc|mpc-hc64|mpc-be64|potplayermini64|wmplayer|powerpnt|excel|winword|code|obs64|zoom|teams|ms-teams|spotify|discord|applicationframehost|searchhost|lockapp)$/i;
 const GAME_EXE = /^(valorant(-win64-shipping)?|fortniteclient-win64-shipping|gta5|rdr2|cs2|csgo|dota2|eldenring|r5apex|overwatch|rocketleague|minecraft\.windows|robloxplayerbeta|leagueclient|league of legends|cod|modernwarfare|forzahorizon[45]|pubg|tslgame)$/i;
 let focusTimer = null;

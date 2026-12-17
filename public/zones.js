@@ -2841,10 +2841,10 @@ setInterval(() => { if (zonesActive() && Z.zone === 'games' && !document.hidden)
 const gameCover = (g) => {
   const box = div('gcov'); box.dataset.letter = g.name.replace(/^(the|a)\s+/i, '').slice(0, 1).toUpperCase();
   const src = g.cover ? `/api/cover?id=${encodeURIComponent(g.id)}&k=${Z.games.key}` : g.coverUrl;
-  if (src) { const im = el('img'); im.loading = 'lazy'; im.alt = ''; im.src = src; im.onerror = () => { if (g.coverUrl && im.src !== g.coverUrl) im.src = g.coverUrl; else im.remove(); }; box.append(im); }
+  if (src) { const im = el('img'); im.loading = 'lazy'; im.alt = ''; im.src = src; const next = [g.coverUrl, g.heroUrl].filter((u) => u && u !== src); im.onerror = () => { const u = next.shift(); if (u) im.src = u; else im.remove(); }; /* portrait art, else the wide banner cropped, else the letter */ box.append(im); }
   return box;
 };
-const heroBg = (card, g) => { if (g.hero && Z.games) card.style.backgroundImage = `linear-gradient(90deg, #0B0E0Cee 35%, #0B0E0C88), url("/api/cover?id=${encodeURIComponent(g.id)}&k=${Z.games.key}&kind=hero")`; };
+const heroBg = (card, g) => { const u = g.hero && Z.games ? `/api/cover?id=${encodeURIComponent(g.id)}&k=${Z.games.key}&kind=hero` : g.heroUrl; if (u) card.style.backgroundImage = `linear-gradient(90deg, #0B0E0Cee 35%, #0B0E0C88), url("${u}")`; };
 /** Buttons that open the game stores installed on the pc. */
 function launcherRow() {
   const row = div('gx-stores');

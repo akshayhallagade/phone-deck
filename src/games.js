@@ -39,7 +39,7 @@ async function steam(root) {
       const cover = [path.join(cache, id, 'library_600x900.jpg'), path.join(cache, `${id}_library_600x900.jpg`)].find(exists);
       const hero = [path.join(cache, id, 'library_hero.jpg'), path.join(cache, `${id}_library_hero.jpg`)].find(exists);
       games.push({ id: 'steam:' + id, src: 'steam', name, dir: path.join(lib, 'steamapps', 'common', vdf(t, 'installdir')), cover, hero,
-        coverUrl: `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_600x900.jpg`, played: +vdf(t, 'LastPlayed') * 1000 || 0, open: `steam://rungameid/${id}` });
+        coverUrl: `https://shared.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900.jpg`, played: +vdf(t, 'LastPlayed') * 1000 || 0, open: `steam://rungameid/${id}` });
     }
   }
   return { games, downloads, root };
@@ -96,6 +96,38 @@ async function uninstallList() {
   return out;
 }
 
+/** Games outside any store: each folder inside a "Games" folder at the top of a drive (X:\\Games\\Forza Horizon 6). */
+const JUNK_EXE = /unins|setup|redist|dxsetup|crash|report|helper|install|update|launcher|easyanticheat|^eac|_be\.exe$|beservice|dotnet|oalinst|physx|cleanup|x360ce|language|changer|config|quicksfv|loader|uploader|server|unitycrash|vrmonitor/i;
+function mainExe(dir) {
+  let best = null; // shallowest, then biggest
+  const walk = (d, depth) => {
+    let ents = []; try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) { if (depth < 3 && !/^(_?redist|_commonredist|directx|vcredist|support|tools?|nodvd|crack|online fix|__installer)$/i.test(e.name)) walk(p, depth + 1); continue; }
+      if (!/\.exe$/i.test(e.name) || JUNK_EXE.test(e.name)) continue;
+      let size = 0; try { size = fs.statSync(p).size; } catch { continue; }
+      if (size < 1e6) continue;
+      if (!best || depth < best.depth || (depth === best.depth && size > best.size)) best = { p, depth, size };
+    }
+  };
+  walk(dir, 0); return best?.p;
+}
+const cleanName = (n) => n.replace(/\[[^\]]*\]|\([^)]*(edition|repack|v\d)[^)]*\)/gi, '').replace(/\s+/g, ' ').trim();
+function folderGames() {
+  const out = [];
+  for (let c = 67; c <= 90; c++) {
+    for (const top of ['Games', 'My Games'].map((n) => String.fromCharCode(c) + ':\\' + n)) {
+      for (const g of dirs(top)) {
+        const exe = mainExe(g); if (!exe) continue; // an unpacked installer or an empty folder
+        const name = cleanName(path.basename(g)) || path.basename(g);
+        out.push({ id: 'pc:' + g.toLowerCase(), src: 'pc', name, dir: g, exe });
+      }
+    }
+  }
+  return out;
+}
+
 /** The game stores installed on this PC, so the phone can open them. */
 function launcherList(steamRoot) {
   const la = process.env.LOCALAPPDATA || ''; const pf = process.env['ProgramFiles'] || 'C:\\Program Files'; const px = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
@@ -129,12 +161,40 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir }) {
       const [s, ...rest] = await Promise.all([steam(), gog(), xbox(), uninstallList()]);
       downloads = s.downloads;
       const seen = new Set();
-      lib = [...s.games, ...epic(), ...rest.flat()].filter((g) => g.name && !seen.has(g.id) && seen.add(g.id));
+      lib = [...s.games, ...epic(), ...rest.flat(), ...folderGames()].filter((g) => g.name && !seen.has(g.id) && seen.add(g.id));
       launchers = launcherList(s.root);
+      findCovers(lib);
       libAt = Date.now();
     }
     return lib;
   }
+  /** Covers for games without one: Steam's store search by name, once per game (kept in games.json). */
+  // ponytail: sends only the game's name to Steam's public search; a wrong match shows a wrong cover (rare for big games)
+  let coverBusy = false;
+  async function findCovers(games) {
+    if (coverBusy) return; coverBusy = true; P.covers = P.covers || {};
+    try {
+      for (const g of games.filter((x) => !x.cover && !x.coverUrl && !(x.name in P.covers))) {
+        try { P.covers[g.name] = await steamSearch(g.name); } catch { break; } // offline: try again next scan
+      }
+      save();
+    } finally { coverBusy = false; }
+  }
+  const norm = (t) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  /** The Steam app id for a game name: the full name first, then with words dropped from the end ("... Legacy"). */
+  async function steamSearch(name) {
+    let words = norm(name.replace(/^nfs\b/i, 'Need for Speed').replace(/^gta\b/i, 'Grand Theft Auto')).split(' ');
+    while (words.length >= 2) {
+      const q = words.join(' ');
+      const r = await fetch('https://store.steampowered.com/api/storesearch/?l=english&cc=us&term=' + encodeURIComponent(q), { signal: AbortSignal.timeout(6000) });
+      const items = ((await r.json()).items || []).map((i) => ({ id: i.id, n: norm(i.name) }));
+      const hit = items.find((i) => i.n === q) || items.find((i) => i.n.startsWith(q)) || items[0];
+      if (hit) return hit.id;
+      words = words.slice(0, -1);
+    }
+    return 0;
+  }
+  const steamArt = (id, kind) => `https://shared.steamstatic.com/store_item_assets/steam/apps/${id}/${kind}.jpg`;
   let procs = []; let procsAt = 0;
   async function running() {
     if (Date.now() - procsAt > 4000) { procs = (await hub.call('procpaths').catch(() => [])) || []; procsAt = Date.now(); }
@@ -160,7 +220,7 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir }) {
     switch (m.op) {
       case 'gameslist': {
         const games = await list(!!m.fresh); const day = new Date().toDateString();
-        return { key: coverKey, launchers: launchers.map((l) => l.name), games: games.map((g) => ({ id: g.id, src: g.src, name: g.name, cover: !!g.cover, hero: !!g.hero, coverUrl: g.coverUrl, last: Math.max(g.played || 0, P.last?.[g.id] || 0) })), today: P.day === day ? P.today : {} };
+        return { key: coverKey, launchers: launchers.map((l) => l.name), games: games.map((g) => ({ id: g.id, src: g.src, name: g.name, cover: !!g.cover, hero: !!g.hero, coverUrl: g.coverUrl || (P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_600x900') : undefined), heroUrl: !g.hero && P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_hero') : undefined, last: Math.max(g.played || 0, P.last?.[g.id] || 0) })), today: P.day === day ? P.today : {} };
       }
       case 'gamesstate': {
         const [run, pads] = await Promise.all([running(), hub.call('pads').catch(() => [])]);
