@@ -132,7 +132,7 @@ function createFocus({ hub, input, parseShortcut, broadcast }) {
       default: throw new Error('Unknown focus action');
     }
   }
-  return { op, stop: () => clearTimeout(timer) };
+  return { op, micState, stop: () => clearTimeout(timer) };
 }
 
 module.exports = { createFocus, liveUse, nice };

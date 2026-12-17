@@ -1803,12 +1803,12 @@ function dockerImagesView(page) {
 function dockerConfirm(title, what, note, yesLabel, fn, icon = 'trash') {
   appSheet('', (sh, close) => {
     sh.classList.add('fconf'); sh.querySelector('.alabel')?.remove();
-    const ic = div('fconf-i' + (icon === 'trash' ? '' : ' calm')); ic.append(iconSvg(icon, 26));
+    const ic = div('fconf-i' + (icon === 'download' ? ' calm' : '')); ic.append(iconSvg(icon, 26));
     const w = div('fconf-f'); w.append(iconSvg(icon === 'trash' ? 'image' : 'play', 20), span('fconf-n', what));
     sh.append(ic, div('fconf-t', title), w, div('fconf-m', note));
     const row = div('fconf-b');
     const no = el('button', 'fconf-no', 'cancel'); no.onclick = close;
-    const yes = el('button', 'fconf-yes' + (icon === 'trash' ? '' : ' calm')); yes.append(iconSvg(icon, 15), span('', yesLabel));
+    const yes = el('button', 'fconf-yes' + (icon === 'download' ? ' calm' : '')); yes.append(iconSvg(icon, 15), span('', yesLabel));
     yes.onclick = () => { vibrate(15); close(); fn(); };
     row.append(no, yes); sh.append(row);
   });
@@ -2831,10 +2831,11 @@ function pcSync() { dispCall({ op: 'pcnow' }, (d) => { Z.meetLive = d.meet.on ? 
 const fmtPlay = (s) => (s >= 3600 ? Math.floor(s / 3600) + 'h ' : '') + Math.max(s < 60 ? 0 : 1, Math.floor((s % 3600) / 60)) + 'm';
 function gamesLoad(fresh) { dispCall({ op: 'gameslist', fresh }, (d) => { Z.games = d; if (zonesActive() && Z.zone === 'games' && !Z.typing && !document.querySelector('.afold-bg')) renderZone(); }); }
 function gamesPoll() {
-  dispCall({ op: 'gamesstate' }, (d) => {
-    const runWas = JSON.stringify(Z.gst?.running); Z.gst = d;
+  dispCall({ op: 'gamesstate', playing: !!Z.gaming }, (d) => {
+    if (Z.gst?.stamp && d.stamp !== Z.gst.stamp) gamesLoad(); // the list itself changed on the pc
+    const runWas = JSON.stringify(Z.gst?.running); const micWas = Z.gMic; Z.gst = d; if (typeof d.muted === 'boolean') Z.gMic = d.muted; // the pc's real mic state
     if (!zonesActive() || Z.zone !== 'games') return;
-    if (runWas !== JSON.stringify(d.running) && !Z.typing && !document.querySelector('.afold-bg')) renderZone(); else gamesSide();
+    if ((runWas !== JSON.stringify(d.running) || micWas !== Z.gMic) && !Z.typing && !document.querySelector('.afold-bg')) renderZone(); else gamesSide();
   });
 }
 setInterval(() => { if (zonesActive() && Z.zone === 'games' && !document.hidden) gamesPoll(); }, 5000);
@@ -2864,7 +2865,7 @@ function gamesEmpty() {
 }
 function gamePlay(g) { vibrate(12); toast('starting ' + g.name); dispCall({ op: 'gameplay', id: g.id }, () => setTimeout(gamesPoll, 4000)); }
 function gameCloseAsk(g) {
-  dockerConfirm(`close ${g.name}?`, g.name, 'unsaved progress in the game is lost.', 'close game', () => dispCall({ op: 'gameclose', id: g.id }, () => { toast(g.name + ' closed'); setTimeout(gamesPoll, 1500); }));
+  dockerConfirm(`close ${g.name}?`, g.name, 'unsaved progress in the game is lost.', 'close game', () => dispCall({ op: 'gameclose', id: g.id }, () => { toast(g.name + ' closed'); setTimeout(gamesPoll, 1500); }), 'x');
 }
 /** Game mode: pick which open apps to close (nothing closes without this), then quiet mode on. */
 function gameModeSheet() {
@@ -2942,11 +2943,19 @@ function zGames(stage, ctx) {
     const h = div('gnow-h'); h.append(span('gnow-tag', '● playing'), span('gnow-n', now.name)); body.append(h);
     const stats = div('gtiles'); gameStats(stats); body.append(stats);
     const tools = div('gtools');
-    const tool = (icon, label, on, fn) => { const b = el('button', 'gtool' + (on ? ' on' : '')); b.append(iconSvg(icon, 18), span('', label)); b.onclick = () => { vibrate(10); fn(b); }; tools.append(b); };
+    const tool = (icon, label, on, fn) => { const b = el('button', 'gtool' + (on ? ' on' : '') + (label === 'mic muted' ? ' muted' : '')); b.append(iconSvg(icon, 18), span('', label)); b.onclick = () => { vibrate(10); fn(b); }; tools.append(b); };
     tool('moon', 'quiet', !!Z.quietWas, () => gameQuiet(!Z.quietWas));
     tool('camera', 'screenshot', false, () => dispCall({ op: 'gamesnap' }, () => toast('screenshot saved · Pictures › Screenshots')));
-    tool('video', 'last 30 s', false, () => dispCall({ op: 'gameclip' }, () => toast('clip saved · Videos › Captures (needs Game Bar background recording on)')));
-    tool(Z.gMic ? 'micoff' : 'mic', Z.gMic ? 'mic off' : 'mic on', Z.gMic, () => dispCall({ op: 'focusmic', muted: !Z.gMic }, (d) => { Z.gMic = d.muted; toast(d.muted ? 'mic muted' : 'mic on'); renderZone(); }));
+    tool('video', 'last 30 s', false, () => dispCall({ op: 'gameclip' }, (d) => {
+      if (d.ok) return toast('saved the last 30 s · Videos › Captures');
+      appSheet('record the last 30 s', (sh, close) => {
+        sh.append(div('dim small', 'windows only keeps the last 30 seconds when game bar\'s "record what happened" is on. it\'s off on this pc. turn it on once in windows settings › gaming › captures, then this button works.'));
+        const row = div('fconf-b'); const no = el('button', 'fconf-no', 'not now'); no.onclick = close;
+        const go = el('button', 'fconf-yes calm', 'open that setting on the pc'); go.onclick = () => { vibrate(10); close(); dispCall({ op: 'gameclip', setup: true }, () => toast('opened on the pc · turn on "record what happened"')); };
+        row.append(no, go); sh.append(row);
+      });
+    }));
+    tool(Z.gMic ? 'micoff' : 'mic', Z.gMic ? 'mic muted' : 'mic on', false, () => dispCall({ op: 'focusmic', muted: !Z.gMic }, (d) => { Z.gMic = d.muted; toast(d.muted ? 'mic muted' : 'mic on'); renderZone(); }));
     tool('sun', 'dim phone', document.body.classList.contains('pc-gaming'), () => { document.body.classList.toggle('pc-gaming'); renderZone(); });
     if (now.id) tool('x', 'close game', false, () => gameCloseAsk(now));
     body.append(tools); card.append(body); page.append(card);

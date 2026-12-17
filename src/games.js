@@ -147,7 +147,7 @@ function launcherList(steamRoot) {
 const LAUNCHER = /GamingApp|Play Games\\Bootstrapper|EADesktop|\\Steam\.exe$|nvidia|EpicGamesLauncher|Battle\.net|GalaxyClient|RiotClient|Ubisoft|upc\.exe|Rockstar Games Launcher/i;
 /** Your Start menu "Games" folder: games (an .exe or a link like Google Play Games) and the stores you pinned there. */
 async function startFolder(startGames) {
-  const st = await startGames().catch(() => null); if (!st) return { games: [], stores: [] };
+  const st = await startGames().catch(() => null); if (!st) return { games: [], stores: [], failed: true };
   // every Google Play Games title in Start counts, pinned in the folder or not
   st.ids = [...st.ids, ...(st.apps || []).map((a) => a.id).filter((id) => /^googleplaygames:/i.test(id) && !st.ids.includes(id))];
   const byId = new Map((st.apps || []).map((a) => [a.id, a]));
@@ -164,7 +164,7 @@ async function startFolder(startGames) {
   return { games, stores };
 }
 
-function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGames, launchApp }) {
+function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGames, launchApp, micState }) {
   const coverKey = crypto.randomBytes(12).toString('hex'); // the phone gets this with the list; covers need it
   let lib = null; let libAt = 0; let downloads = []; let launchers = [];
   const file = path.join(dataDir, 'games.json');
@@ -215,8 +215,9 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
       lib = [...sf.games, ...s.games, ...epic(), ...rest.flat(), ...folderGames().filter((g) => !inStart.has(g.dir.toLowerCase()))].filter((g) => g.name && !seen.has(g.id) && seen.add(g.id));
       launchers = sf.stores.length ? sf.stores : launcherList(s.root); // your own pinned stores win
       findCovers(lib);
+      if (sf.failed) libAt = Date.now() - 50000; // the Start list wasn't ready (PC busy): look again in 10 s, not in a minute
       steamRoot = s.root; owned = steamOwnedIds(s.root, new Set(s.games.map((g) => g.id))); steamNames();
-      libAt = Date.now();
+      if (!sf.failed) libAt = Date.now();
     }
     return lib;
   }
@@ -282,8 +283,12 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
       }
       case 'gamesstate': {
         const [run, pads] = await Promise.all([running(), hub.call('pads').catch(() => [])]);
+        // the mic only matters while something is playing (it's the card's mic button)
+        const muted = run.size || m.playing ? await micState?.().catch(() => null) : undefined;
         await list(); const day = new Date().toDateString();
-        return { running: [...run.keys()], downloads, pads, today: P.day === day ? P.today || {} : {} };
+        // a fingerprint of the list: the phone fetches the list again only when this changes (a game installed or pinned)
+        const stamp = crypto.createHash('md5').update(JSON.stringify([(lib || []).map((g) => g.id), launchers.map((l) => l.name), ownedList().length])).digest('hex').slice(0, 10);
+        return { stamp, running: [...run.keys()], muted, downloads, pads, today: P.day === day ? P.today || {} : {} };
       }
       case 'gameplay': {
         const g = (await list()).find((x) => x.id === m.id); if (!g) throw new Error('That game is no longer installed');
@@ -306,7 +311,12 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
         procsAt = 0; return { ok: true };
       }
       // Game Bar's "record that": saves the last 30 s (needs background recording on in Game Bar settings)
-      case 'gameclip': for (const c of parseShortcut('win+alt+g')) await input.combo(c); return { ok: true };
+      case 'gameclip': {
+        // Game Bar keeps the last 30 s only when "record what happened" is on; otherwise say so instead of pressing keys for nothing
+        const on = await new Promise((res) => execFile('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\GameDVR', '/v', 'HistoricalCaptureEnabled'], { windowsHide: true, timeout: 5000 }, (e, out) => res(/0x1\b/.test(String(out || '')))));
+        if (!on) { if (m.setup) await openTarget('ms-settings:gaming-gamedvr'); return { ok: false, needsSetup: true }; }
+        for (const c of parseShortcut('win+alt+g')) await input.combo(c); return { ok: true };
+      }
       case 'gamesnap': for (const c of parseShortcut('win+printscreen')) await input.combo(c); return { ok: true }; // Pictures\Screenshots
     }
   }

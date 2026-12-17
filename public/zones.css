@@ -1129,3 +1129,4 @@ body.pc-gaming::after { content: ''; position: fixed; inset: 0; z-index: 70; bac
 .gcard.own .gc-s { color: var(--cyan); }
 .fconf-i.calm { background: #67E8F918 !important; color: var(--cyan) !important; }
 .fconf-yes.calm { background: var(--cyan) !important; color: #031418 !important; }
+.gtool.muted { border-color: #F8717188; color: var(--red); background: #F8717114; }

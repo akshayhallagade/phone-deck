@@ -117,7 +117,7 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
   const docker = createDocker({ runInTerminal: require('./platform').runInTerminal }); // containers, images (src/docker.js)
   // the Start menu's own "Games" folder (apps.json layout) and the app list, so the games page matches what you pinned
   const startGames = async () => { if (!appsCache) { appsCache = await hub.call('apps'); appsAt = Date.now(); } const g = (appsData().layout || []).find((x) => x.type === 'group' && /^games?$/i.test(x.name || '')); return { ids: g?.apps || [], apps: appsCache }; };
-  const games = require('./games').createGames({ hub, input, parseShortcut, openTarget, dataDir: store.dataDir, startGames, launchApp: (id) => hub.call('launch', Buffer.from(id).toString('base64')) }); // the games page (src/games.js)
+  const games = require('./games').createGames({ hub, input, parseShortcut, openTarget, dataDir: store.dataDir, startGames, micState: () => focus.micState(), launchApp: (id) => hub.call('launch', Buffer.from(id).toString('base64')) }); // the games page (src/games.js)
   // mic/camera, screen share, installs and builds, downloads (src/watch.js)
   const watch = require('./watch').createWatch({ hub, input, parseShortcut, liveUse: require('./focus').liveUse, broadcast, games, phones: () => [...wss.clients].filter((w) => w.authed).length });
   const watchers = (topic) => [...wss.clients].filter((ws) => ws.authed && ws.topics && ws.topics.has(topic));
