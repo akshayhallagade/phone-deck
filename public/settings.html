@@ -335,7 +335,7 @@
         const res = await (await fetch('/api/local/stores', { method: 'POST', body: JSON.stringify({ store: k, value: inp.value }) })).json().catch(() => ({ error: 'Phone Deck did not answer' }));
         go.disabled = false; go.textContent = 'Connect';
         if (res.error) return toast(res.error);
-        inp.value = ''; toast(d.name + ' connected · ' + res.count + ' games'); loadStores();
+        inp.value = ''; toast(d.name + ' connected' + (res.count != null ? ' · ' + res.count + ' games' : ' · loading your games')); loadStores(); setTimeout(loadStores, 20000);
       };
       inp.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
       box.append(r, f);

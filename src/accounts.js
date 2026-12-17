@@ -102,7 +102,9 @@ function createAccounts({ dataDir, steamRoot }) {
       if (store === 'epic') {
         const code = (String(val || '').match(/[0-9a-f]{32}/i) || [])[0]; if (!code) throw new Error('Paste the authorizationCode Epic showed');
         await epicGrant(`grant_type=authorization_code&code=${code}&token_type=eg1`).catch((e) => { throw new Error((e.status === 400 ? 'Epic refused that code: ' : 'Could not reach Epic: ') + e.message); });
-        cache.epic = await epicOwnedRaw(); cache.epicAt = Date.now(); return { count: cache.epic.length, name: A.epic?.name };
+        // the list takes a while (one catalog ask per game): answer now, fill it in behind
+        epicOwnedRaw().then((l) => { cache.epic = l; cache.epicAt = Date.now(); }).catch(() => {});
+        return { name: A.epic?.name };
       }
       throw new Error('Unknown store');
     },
