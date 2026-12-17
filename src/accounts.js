@@ -11,8 +11,11 @@ const EPIC_SECRET = 'daafbccc737745039dffe53d94fc76cf';
 const EPIC_LOGIN = 'https://www.epicgames.com/id/login?redirectUrl=' + encodeURIComponent(`https://www.epicgames.com/id/api/redirect?clientId=${EPIC_ID}&responseType=code`);
 const EPIC_TOKEN = 'https://account-public-service-prod03.ol.epicgames.com/account/api/oauth/token';
 
+// Epic's servers turn away anything that doesn't look like its launcher (403 before the code is even read)
+const EPIC_UA = 'UELauncher/11.0.1-14907503+++Portal+Release-Live Windows/10.0.19041.1.256.64bit';
 const get = async (url, opt = {}) => {
-  const r = await fetch(url, { ...opt, signal: AbortSignal.timeout(15000) });
+  const headers = /epicgames\.com\//.test(url) ? { 'User-Agent': EPIC_UA, ...opt.headers } : opt.headers;
+  const r = await fetch(url, { ...opt, headers, signal: AbortSignal.timeout(15000) });
   const j = await r.json().catch(() => null);
   if (!r.ok) { const e = new Error(j?.errorMessage || `HTTP ${r.status}`); e.status = r.status; throw e; }
   return j;
@@ -98,7 +101,7 @@ function createAccounts({ dataDir, steamRoot }) {
       }
       if (store === 'epic') {
         const code = (String(val || '').match(/[0-9a-f]{32}/i) || [])[0]; if (!code) throw new Error('Paste the authorizationCode Epic showed');
-        await epicGrant(`grant_type=authorization_code&code=${code}&token_type=eg1`).catch(() => { throw new Error('Epic refused that code. Codes work once and expire in a few minutes: get a new one.'); });
+        await epicGrant(`grant_type=authorization_code&code=${code}&token_type=eg1`).catch((e) => { throw new Error(e.status === 400 ? 'Epic refused that code. Codes work once and expire in a few minutes: get a new one.' : 'Could not reach Epic (' + e.message + ')'); });
         cache.epic = await epicOwnedRaw(); cache.epicAt = Date.now(); return { count: cache.epic.length, name: A.epic?.name };
       }
       throw new Error('Unknown store');
