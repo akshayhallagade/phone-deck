@@ -147,7 +147,9 @@ function launcherList(steamRoot) {
 const LAUNCHER = /GamingApp|Play Games\\Bootstrapper|EADesktop|\\Steam\.exe$|nvidia|EpicGamesLauncher|Battle\.net|GalaxyClient|RiotClient|Ubisoft|upc\.exe|Rockstar Games Launcher/i;
 /** Your Start menu "Games" folder: games (an .exe or a link like Google Play Games) and the stores you pinned there. */
 async function startFolder(startGames) {
-  const st = await startGames().catch(() => null); if (!st || !st.ids.length) return { games: [], stores: [] };
+  const st = await startGames().catch(() => null); if (!st) return { games: [], stores: [] };
+  // every Google Play Games title in Start counts, pinned in the folder or not
+  st.ids = [...st.ids, ...(st.apps || []).map((a) => a.id).filter((id) => /^googleplaygames:/i.test(id) && !st.ids.includes(id))];
   const byId = new Map((st.apps || []).map((a) => [a.id, a]));
   const games = []; const stores = [];
   for (const id of st.ids) {
