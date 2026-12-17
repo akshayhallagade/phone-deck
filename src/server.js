@@ -232,7 +232,7 @@ async function handleHttp(req, res) {
           tray?.note('New phone paired', `${client.name} paired by itself: it's on your Tailscale account. Not you? Click here, then remove it.`);
           return send(res, 200, { token, name: client.name });
         }
-        const mode = isTailscale(ip) ? 'pin' : store.getSettings().wifiPair || 'allow';
+        const mode = isTailscale(ip) ? 'pin' : store.getSettings().wifiPair === 'open' ? 'open' : 'allow';
         if (mode === 'open' && isPrivate(ip)) {
           const { token, client } = store.addClient(name);
           console.log(`Paired new device on Wi-Fi without a check: ${client.name}`);
@@ -317,7 +317,7 @@ async function handleHttp(req, res) {
         return send(res, 200, {
           version: pkg.version, host: os.hostname(), uptime: process.uptime(), memMB: Math.round(process.memoryUsage().rss / 1048576),
           supervised: !!process.env.PD_SUPERVISED, port: PORT, tailscale: ts?.address || '', wifi: (lanAddresses().find((a) => !a.virtual) || {}).address || '',
-          tailscaleOnly: !!st.tailscaleOnly, tsAutoPair: st.tsAutoPair !== false, wifiPair: st.wifiPair || 'allow',
+          tailscaleOnly: !!st.tailscaleOnly, tsAutoPair: st.tsAutoPair !== false, wifiPair: st.wifiPair === 'open' ? 'open' : 'allow',
           pairAsks: [...pairAsks.values()].filter((a) => !a.token && !a.denied && a.at > Date.now() - 120000).map((a) => ({ id: a.id, name: a.name, ip: a.ip })), hiddenZones: st.hiddenZones || [],
           pid: process.pid,
           problems: [...problems].map(([key, p]) => ({ key, ...p })),
@@ -329,7 +329,7 @@ async function handleHttp(req, res) {
         const patch = {};
         if (typeof b.tailscaleOnly === 'boolean') patch.tailscaleOnly = b.tailscaleOnly;
         if (typeof b.tsAutoPair === 'boolean') patch.tsAutoPair = b.tsAutoPair;
-        if (['allow', 'pin', 'open'].includes(b.wifiPair)) patch.wifiPair = b.wifiPair;
+        if (['allow', 'open'].includes(b.wifiPair)) patch.wifiPair = b.wifiPair;
         if (Array.isArray(b.hiddenZones)) patch.hiddenZones = b.hiddenZones.filter((z) => /^[a-z]{2,12}$/.test(z)).slice(0, 20);
         const s = store.saveSettings(patch);
         broadcast({ t: 'settings', settings: s });

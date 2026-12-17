@@ -211,7 +211,7 @@
       <div class="item">
         <div class="ic" style="background:#3b82f61a;color:#60a5fa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg></div>
         <div class="t"><b>Pairing on Wi-Fi</b><span id="wpNote"></span></div>
-        <select class="sinp" id="wifiPair" style="flex:0 0 190px"><option value="allow">Click Allow on this PC</option><option value="pin">PIN or QR code only</option><option value="open">No check (not safe)</option></select>
+        <select class="sinp" id="wifiPair" style="flex:0 0 190px"><option value="allow">Click Allow on this PC</option><option value="open">No check (not safe)</option></select>
       </div>
     </div>
   </section>
@@ -311,8 +311,8 @@
     // connection
     $('wifi').innerHTML = S.wifi ? esc(S.wifi + ':' + S.port) : '<span class="pill p-dim"><i></i>not on Wi-Fi</span>';
     $('ts').innerHTML = S.tailscale ? esc(S.tailscale + ':' + S.port) : '<span class="pill p-amber"><i></i>off on this PC</span>';
-    $('wifiPair').value = S.wifiPair;
-    $('wpNote').textContent = { allow: 'A new phone on your Wi-Fi asks; you click Allow here. No number to type.', pin: 'A new phone needs the PIN or the QR code (scan fills it in).', open: 'Any phone on the same Wi-Fi pairs with no question: anyone on your Wi-Fi could control this PC.' }[S.wifiPair];
+    $('wifiPair').value = S.wifiPair === 'open' ? 'open' : 'allow';
+    $('wpNote').textContent = { allow: 'A new phone on your Wi-Fi asks; you click Allow here. No number to type.', open: 'Any phone on the same Wi-Fi pairs with no question: anyone on your Wi-Fi could control this PC.' }[S.wifiPair];
     $('wpNote').style.color = S.wifiPair === 'open' ? 'var(--red)' : '';
     const askKey = S.pairAsks.map((a) => a.id).join();
     if (askKey !== $('askBar').dataset.k) {
