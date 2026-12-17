@@ -208,7 +208,10 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
         install: `com.epicgames.launcher://apps/${encodeURIComponent(`${g.ns}:${g.cat}:${g.app}`)}?action=install` }));
     } finally { ownedBusy = false; }
   }
-  const ownedList = () => { const seen = new Set(); return [...steamOwnedList(), ...epicOwned].filter((g) => { const k = norm(g.name); return !seen.has(k) && seen.add(k); }).sort((a, b) => a.name.localeCompare(b.name)); }; // same game in both stores: once (Steam's)
+  // games you add by hand in PC settings › Games (Xbox, EA, anything): { id, name, store, link }; and games you hid
+  const manualList = () => (P.manual || []).map((g) => ({ id: g.id, src: g.store, name: g.name, install: g.link, manual: true }));
+  const hidden = () => new Set(P.hidden || []);
+  const ownedList = () => { const seen = new Set(); const hid = hidden(); return [...manualList(), ...steamOwnedList(), ...epicOwned].filter((g) => !hid.has(g.id)).filter((g) => { const k = norm(g.name); return !seen.has(k) && seen.add(k); }).sort((a, b) => a.name.localeCompare(b.name)); }; // same game in both stores: once (Steam's)
   const steamOwnedList = () => owned.filter((id) => P.steamApps?.[id]?.t === 'game' && !/benchmark|character creator|filmmaker|steamvr|dedicated server|\bsdk\b|demo$/i.test(P.steamApps[id].n)).map((id) => {
     const c = path.join(steamRoot, 'appcache', 'librarycache', id);
     return { id: 'steam:' + id, src: 'steam', name: P.steamApps[id].n, cover: [path.join(c, 'library_600x900.jpg'), path.join(steamRoot, 'appcache', 'librarycache', `${id}_library_600x900.jpg`)].find(exists),
@@ -291,8 +294,9 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
     switch (m.op) {
       case 'gameslist': {
         const games = await list(!!m.fresh); const day = new Date().toDateString();
-        const library = ownedList().map((g) => ({ id: g.id, src: g.src, name: g.name, cover: !!g.cover, hero: !!g.hero, coverUrl: g.coverUrl }));
-        return { key: coverKey, library, launchers: launchers.map((l) => ({ name: l.name, icon: l.icon })), games: games.map((g) => ({ id: g.id, src: g.src, name: g.name, cover: !!g.cover, hero: !!g.hero, icon: g.icon, coverUrl: g.coverUrl || (P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_600x900') : undefined), heroUrl: !g.hero && P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_hero') : undefined, last: Math.max(g.played || 0, P.last?.[g.id] || 0) })), today: P.day === day ? P.today : {} };
+        const library = ownedList().map((g) => ({ id: g.id, src: g.src, name: g.name, cover: !!g.cover, hero: !!g.hero, coverUrl: g.coverUrl || (P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_600x900') : undefined) }));
+        const hid = hidden();
+        return { key: coverKey, library, launchers: launchers.map((l) => ({ name: l.name, icon: l.icon })), games: games.filter((g) => !hid.has(g.id)).map((g) => ({ id: g.id, src: g.src, name: g.name, cover: !!g.cover, hero: !!g.hero, icon: g.icon, coverUrl: g.coverUrl || (P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_600x900') : undefined), heroUrl: !g.hero && P.covers?.[g.name] ? steamArt(P.covers[g.name], 'library_hero') : undefined, last: Math.max(g.played || 0, P.last?.[g.id] || 0) })), today: P.day === day ? P.today : {} };
       }
       case 'gamesstate': {
         const [run, pads] = await Promise.all([running(), hub.call('pads').catch(() => [])]);
@@ -300,7 +304,7 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
         const muted = run.size || m.playing ? await micState?.().catch(() => null) : undefined;
         await list(); const day = new Date().toDateString();
         // a fingerprint of the list: the phone fetches the list again only when this changes (a game installed or pinned)
-        const stamp = crypto.createHash('md5').update(JSON.stringify([(lib || []).map((g) => g.id), launchers.map((l) => l.name), ownedList().length])).digest('hex').slice(0, 10);
+        const stamp = crypto.createHash('md5').update(JSON.stringify([(lib || []).map((g) => g.id), launchers.map((l) => l.name), ownedList().length, P.hidden || []])).digest('hex').slice(0, 10);
         return { stamp, running: [...run.keys()], muted, downloads, pads, today: P.day === day ? P.today || {} : {} };
       }
       case 'gameplay': {
@@ -314,7 +318,8 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
       }
       case 'gamelauncher': { const l = launchers.find((x) => x.name === m.name); if (!l) throw new Error('Not installed'); if (l.startId) await launchApp(l.startId); else await openTarget(l.open); return { ok: true }; }
       case 'gameinstall': { // the store opens its own install window on the pc; nothing downloads until you confirm there
-        const ep = epicOwned.find((g) => g.id === m.id); if (ep) { await openTarget(ep.install); return { ok: true }; }
+        const ep = [...epicOwned, ...manualList()].find((g) => g.id === m.id);
+        if (ep) { if (!ep.install) throw new Error('No install link for this game: add one in PC settings › Games'); await openTarget(ep.install); return { ok: true }; }
         const id = String(m.id || '').replace(/^steam:/, ''); if (!/^\d+$/.test(id) || !owned.includes(id)) throw new Error('Not in your Steam library');
         await openTarget(`steam://install/${id}`); return { ok: true };
       }
@@ -340,7 +345,27 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
     const g = (await list()).find((x) => x.id === id) || steamOwnedList().find((x) => x.id === id);
     return (kind === 'hero' ? g?.hero : g?.cover) || null;
   }
-  return { op, tick, cover, steamRoot: () => steamRoot, refresh: () => { libAt = 0; } };
+  /** PC settings › Games: everything Phone Deck knows, and hand edits. */
+  const STORES_OK = /^(https?:\/\/|steam:\/\/|com\.epicgames\.launcher:\/\/|ms-windows-store:|msxbox:|xbox:|origin2?:\/\/|eadm?:\/\/|uplay:\/\/|goggalaxy:\/\/|battlenet:\/\/|googleplaygames:\/\/)/i;
+  async function db() {
+    const games = await list(); const hid = hidden();
+    const row = (g, kind) => ({ id: g.id, name: g.name, src: g.src, kind, manual: !!g.manual, hidden: hid.has(g.id), link: g.manual ? g.install || '' : undefined });
+    const seen = new Set();
+    return { installed: games.map((g) => row(g, 'installed')),
+      library: [...manualList(), ...steamOwnedList(), ...epicOwned].filter((g) => !seen.has(g.id) && seen.add(g.id)).map((g) => row(g, 'library')).sort((a, b) => a.name.localeCompare(b.name)) };
+  }
+  function edit(b) {
+    if (b.add) {
+      const name = String(b.add.name || '').trim().slice(0, 80); const store = String(b.add.store || 'other').trim().toLowerCase().slice(0, 24); const link = String(b.add.link || '').trim().slice(0, 500);
+      if (!name) throw new Error('Give the game a name');
+      if (link && !STORES_OK.test(link)) throw new Error('The link must be a web address (https://…) or a store link (like steam:// or ms-windows-store:)');
+      P.manual = P.manual || []; P.manual.push({ id: 'manual:' + crypto.randomBytes(5).toString('hex'), name, store, link }); save(); findCovers(manualList()); return { ok: true };
+    }
+    if (b.remove) { P.manual = (P.manual || []).filter((g) => g.id !== b.remove); save(); return { ok: true }; }
+    if (b.hide) { const h = hidden(); if (b.on) h.add(b.hide); else h.delete(b.hide); P.hidden = [...h]; save(); return { ok: true }; }
+    throw new Error('Nothing to do');
+  }
+  return { op, tick, cover, db, edit, steamRoot: () => steamRoot, refresh: () => { libAt = 0; } };
 }
 
 module.exports = { createGames, steam, reg };

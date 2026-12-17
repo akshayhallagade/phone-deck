@@ -937,6 +937,7 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
 
   return { handle, updateTimers, stop, call: (...a) => hub.call(...a), watchUpdate: () => watch.update(), gameCover: (id, k, kind) => games.cover(id, k, kind),
     // settings › Game stores (PC only): the key / sign-in code stay on this PC
+    gamesDb: () => games.db(), gamesEdit: (b) => games.edit(b),
     stores: { status: () => accounts.status(), loginUrl: accounts.epicLoginUrl,
       connect: async (s, v) => { const r = await accounts.connect(s, v); games.refresh(); return r; },
       disconnect: (s) => { accounts.disconnect(s); games.refresh(); } } };

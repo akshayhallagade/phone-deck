@@ -82,6 +82,17 @@
     .switch { position: relative; width: 44px; height: 24px; flex: none; }
     .sinp { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line2); color: var(--text); border-radius: 9px; padding: 7px 10px; font: inherit; user-select: text; }
     .sform { display: flex; gap: 8px; padding: 0 0 12px 52px; } .sform[hidden] { display: none; }
+    .gform { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 14px; border-bottom: 1px solid var(--line); margin-bottom: 12px; } .gform[hidden] { display: none; }
+    .gform #gName { flex: 2 1 200px; } .gform #gLink { flex: 3 1 260px; } .gsel { flex: 0 0 170px; }
+    .gtools { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; } .gtabs { display: flex; gap: 6px; }
+    .gtabs button { padding: 5px 11px; font-size: 12.5px; } .gtabs button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .glist { max-height: 460px; overflow-y: auto; }
+    .grow { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-top: 1px solid var(--line); } .grow:first-child { border-top: 0; }
+    .grow b { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .grow.off b { color: var(--faint); text-decoration: line-through; }
+    .gsrc { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: var(--card2); border: 1px solid var(--line2); color: var(--dim); white-space: nowrap; }
+    .gkind { font-size: 12px; color: var(--faint); width: 88px; }
+    .grow button { padding: 4px 11px; font-size: 12.5px; }
     .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
     .switch span { position: absolute; inset: 0; background: #263045; border: 1px solid #33405a; border-radius: 12px; transition: .18s; cursor: pointer; }
     .switch span::after { content: ''; position: absolute; left: 4px; top: 4px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); transition: .18s; }
@@ -126,6 +137,7 @@
   <a href="#connection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg><span>Connection</span></a>
   <a href="#pages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Pages</span></a>
   <a href="#stores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.5" r=".6"/></svg><span>Game stores</span></a>
+  <a href="#games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Games</span></a>
   <a href="#phones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><span>Phones</span></a>
   <a href="#log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Log</span></a>
   <div class="sp"></div>
@@ -203,6 +215,21 @@
     <h2>Game stores</h2>
     <div class="card" id="storeList"></div>
     <p class="note" style="padding:10px 4px 0">Shows the games you own but haven't installed in the phone's games page › library. The key and the sign-in stay on this PC; nothing is shared with the phone.</p>
+  </section>
+
+  <section id="games">
+    <h2>Games<span class="sp"></span><button id="gAddBtn">+ Add a game</button></h2>
+    <div class="card">
+      <div class="gform" id="gForm" hidden>
+        <input class="sinp" id="gName" placeholder="Game name (e.g. Forza Horizon 5)" maxlength="80">
+        <select class="sinp gsel" id="gStore"><option>xbox</option><option>ea</option><option>google play games</option><option>gog</option><option>ubisoft</option><option>battle.net</option><option>riot</option><option>epic</option><option>steam</option><option>other</option></select>
+        <input class="sinp" id="gLink" placeholder="Install link, optional (store page https://… or ms-windows-store:…)">
+        <button id="gSave">Add</button><button class="ghost" id="gCancel">Cancel</button>
+      </div>
+      <div class="gtools"><input class="sinp" id="gSearch" placeholder="Search games"><span class="gtabs" id="gTabs"></span></div>
+      <div id="gList" class="glist"></div>
+    </div>
+    <p class="note" style="padding:10px 4px 0">Installed games are found by themselves. Library = owned but not installed (Steam, Epic, and the ones you add here). Hidden games leave the phone; show them again any time.</p>
   </section>
 
   <section id="phones">
@@ -342,6 +369,43 @@
     }
   }
   loadStores();
+  // games: everything Phone Deck knows; add by hand; hide
+  let G = { installed: [], library: [] }; let gTab = 'all';
+  const gPost = async (b) => (await fetch('/api/local/games', { method: 'POST', body: JSON.stringify(b) })).json().catch(() => ({ error: 'Phone Deck did not answer' }));
+  async function loadGames() { G = await (await fetch('/api/local/games')).json().catch(() => G); drawGames(); }
+  function drawGames() {
+    const all = [...G.installed, ...G.library];
+    const tabs = { all: all.filter((g) => !g.hidden).length, installed: G.installed.filter((g) => !g.hidden).length, library: G.library.filter((g) => !g.hidden).length, 'added by you': G.library.filter((g) => g.manual).length, hidden: all.filter((g) => g.hidden).length };
+    $('gTabs').innerHTML = '';
+    for (const [t, n] of Object.entries(tabs)) { const b = document.createElement('button'); b.className = 'ghost' + (t === gTab ? ' on' : ''); b.textContent = t + ' ' + n; b.onclick = () => { gTab = t; drawGames(); }; $('gTabs').append(b); }
+    const q = $('gSearch').value.trim().toLowerCase();
+    const rows = all.filter((g) => (gTab === 'hidden' ? g.hidden : !g.hidden || gTab === 'added by you') && (gTab === 'all' || gTab === 'hidden' || (gTab === 'added by you' ? g.manual : g.kind === gTab)) && (!q || g.name.toLowerCase().includes(q)))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    $('gList').innerHTML = rows.length ? '' : '<div class="note" style="padding:14px 4px">' + (q ? 'Nothing matches.' : gTab === 'added by you' ? 'Games you add show here. Click "+ Add a game".' : 'Nothing here.') + '</div>';
+    for (const g of rows) {
+      const r = document.createElement('div'); r.className = 'grow' + (g.hidden ? ' off' : '');
+      r.innerHTML = '<b title="' + esc(g.name) + '">' + esc(g.name) + '</b><span class="gsrc">' + esc(g.src || 'pc') + '</span><span class="gkind">' + (g.manual ? 'added by you' : g.kind) + '</span>';
+      const h = document.createElement('button'); h.className = 'ghost'; h.textContent = g.hidden ? 'Show' : 'Hide';
+      h.onclick = async () => { await gPost({ hide: g.id, on: !g.hidden }); toast(g.hidden ? 'Showing it again' : 'Hidden from the phone'); loadGames(); };
+      r.append(h);
+      if (g.manual) {
+        const d = document.createElement('button'); d.className = 'danger'; d.textContent = 'Remove';
+        d.onclick = async () => { if (!await ask('Remove ' + g.name + '?', 'It leaves the list. You can add it again any time.', 'Remove', true)) return; await gPost({ remove: g.id }); toast('Removed'); loadGames(); };
+        r.append(d);
+      }
+      $('gList').append(r);
+    }
+  }
+  $('gSearch').oninput = drawGames;
+  $('gAddBtn').onclick = () => { $('gForm').hidden = false; $('gName').focus(); };
+  $('gCancel').onclick = () => { $('gForm').hidden = true; };
+  $('gSave').onclick = async () => {
+    const res = await gPost({ add: { name: $('gName').value, store: $('gStore').value, link: $('gLink').value } });
+    if (res.error) return toast(res.error);
+    toast('Added · it shows in the phone\'s library'); $('gName').value = $('gLink').value = ''; $('gForm').hidden = true; gTab = 'added by you'; loadGames();
+  };
+  $('gName').onkeydown = $('gLink').onkeydown = (e) => { if (e.key === 'Enter') $('gSave').click(); };
+  loadGames();
   async function loadApk() {
     const v = await (await fetch('/api/app-version')).json().catch(() => ({}));
     $('apk').textContent = v.name ? 'v' + v.name : '–';
