@@ -397,6 +397,14 @@ public static class PdHub {
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   public static long Fg() { return GetForegroundWindow().ToInt64(); }
   /** The process id of the window in front. */
+  /** Xbox-style controllers (XInput): battery type and level 0-3 for each one connected. */
+  [StructLayout(LayoutKind.Sequential)] public struct XB { public byte Type; public byte Level; }
+  [DllImport("xinput1_4.dll")] static extern int XInputGetBatteryInformation(int user, byte dev, ref XB b);
+  public static string Pads() {
+    var s = new System.Text.StringBuilder("[");
+    for (int i = 0; i < 4; i++) { XB b = new XB(); if (XInputGetBatteryInformation(i, 0, ref b) == 0 && b.Type != 0) { if (s.Length > 1) s.Append(','); s.Append("{\"n\":" + (i + 1) + ",\"type\":" + b.Type + ",\"level\":" + b.Level + "}"); } }
+    return s.Append("]").ToString();
+  }
   /** The window in front covers its whole screen (a full-screen game or video). */
   public static bool FgFull() {
     IntPtr h = GetForegroundWindow(); RECT r; if (h == IntPtr.Zero || !GetWindowRect(h, out r)) return false;
@@ -883,6 +891,8 @@ while ($true) {
                    $p = ''; try { $p = [string]$w.Document.Folder.Self.Path } catch { }; if ($p -notmatch '^[A-Za-z]:\\|^\\\\') { $p = '' }; ConvertTo-Json -Compress $p }
       'titles'   { [PdHub]::AllTitles() }
       # the .exe path of the app in front (games live under steamapps, Epic Games, XboxGames...)
+      'pads'     { [PdHub]::Pads() }
+      'procpaths' { ConvertTo-Json -Compress @(Get-Process | Where-Object { $_.Path -and $_.Path -notmatch '^C:\\Windows\\' } | ForEach-Object { @{ pid = $_.Id; path = $_.Path } }) }
       'fgpath'   { $p = ''; try { $p = (Get-Process -Id ([PdHub]::FgPid())).Path } catch { }; ConvertTo-Json -Compress @{ path = [string]$p; full = [PdHub]::FgFull() } }
       # long jobs running on the pc: package installs and docker builds (by their command line)
       'jobs'     { $l = @(Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='docker.exe' OR Name='docker-compose.exe' OR Name='pnpm.exe' OR Name='yarn.exe' OR Name='bun.exe'" | Where-Object { $_.CommandLine -match '(npm-cli\.js"?|pnpm|yarn|bun)\s+(install|ci|i|add)(\s|$)|\sbuild(\s|$)|compose.*\s(build|up\s.*--build)' } | ForEach-Object { @{ pid = $_.ProcessId; cmd = ([string]$_.CommandLine).Substring(0, [Math]::Min(300, ([string]$_.CommandLine).Length)); start = ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() } }); ConvertTo-Json -Compress -InputObject $l }

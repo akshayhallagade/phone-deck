@@ -115,9 +115,9 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
   const power = createPower({ broadcast }); // sleep / restart / timers / battery (src/power.js)
   const quick = createQuick(); // Wi-Fi / Bluetooth / hotspot (src/quick.js)
   const docker = createDocker({ runInTerminal: require('./platform').runInTerminal }); // containers, images (src/docker.js)
-  const dev = require('./dev').createDev({ runInTerminal: require('./platform').runInTerminal, docker, dataDir: store.dataDir, getSettings }); // the VS Code project (src/dev.js)
+  const games = require('./games').createGames({ hub, input, parseShortcut, openTarget, dataDir: store.dataDir }); // the games page (src/games.js)
   // mic/camera, screen share, installs and builds, downloads (src/watch.js)
-  const watch = require('./watch').createWatch({ hub, input, parseShortcut, liveUse: require('./focus').liveUse, broadcast, phones: () => [...wss.clients].filter((w) => w.authed).length });
+  const watch = require('./watch').createWatch({ hub, input, parseShortcut, liveUse: require('./focus').liveUse, broadcast, games, phones: () => [...wss.clients].filter((w) => w.authed).length });
   const watchers = (topic) => [...wss.clients].filter((ws) => ws.authed && ws.topics && ws.topics.has(topic));
   const sendTo = (topic, msg) => { const data = JSON.stringify(msg); for (const ws of watchers(topic)) if (ws.readyState === 1) ws.send(data); };
   if (obs) obs.onState = (st) => { const key = JSON.stringify(st); if (key !== last.obs) { last.obs = key; sendTo('obs', { t: 'obs', state: st }); } };
@@ -640,10 +640,9 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
     if (/^power/.test(m.op)) return power.op(m);
     if (/^quick/.test(m.op)) return quick.op(m);
     if (/^docker/.test(m.op)) return docker.op(m);
-    if (/^dev(state|run)$/.test(m.op)) return dev.op(m);
     if (m.op === 'pcnow') return watch.now();
     if (m.op === 'sharestop') return watch.stopShare();
-    if (m.op === 'gamesnap') { for (const c of parseShortcut('win+printscreen')) await input.combo(c); return { ok: true }; } // Windows saves it in Pictures\Screenshots
+    if (/^game/.test(m.op)) return games.op(m);
     if (m.op === 'kill') return endProcess(m.name);
     if (m.op === 'sysinfo') {
       const run = (cmd, args, ms) => new Promise((res) => execFile(cmd, args, { windowsHide: true, timeout: ms }, (e, out) => res(e ? '' : String(out))));
@@ -933,7 +932,7 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
 
   function stop() { focus.stop(); power.stop(); quick.stop(); for (const k of Object.keys(timers)) { clearInterval(timers[k]); delete timers[k]; } hub.stop(); media.stop(); if (obs) obs.close(); }
 
-  return { handle, updateTimers, stop, call: (...a) => hub.call(...a), watchUpdate: () => watch.update() };
+  return { handle, updateTimers, stop, call: (...a) => hub.call(...a), watchUpdate: () => watch.update(), gameCover: (id, k) => games.cover(id, k) };
 }
 
 module.exports = { mergeStart, createHub, desktops };

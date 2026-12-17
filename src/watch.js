@@ -24,7 +24,7 @@ const JOB_NAME = (cmd) => {
 };
 const JOB_DIR = (cmd) => { const m = cmd.match(/([A-Za-z]:\\[^"]*?)\\node_modules\\/); return m ? path.basename(m[1]) : ''; };
 
-function createWatch({ hub, input, parseShortcut, liveUse, broadcast, phones }) {
+function createWatch({ hub, input, parseShortcut, liveUse, broadcast, phones, games }) {
   let meet = null; let share = null; const jobs = new Map(); let timer = null; let tick = 0;
   const send = (ev, d) => broadcast({ t: 'pcev', ev, ...d });
 
@@ -43,7 +43,8 @@ function createWatch({ hub, input, parseShortcut, liveUse, broadcast, phones }) 
         if (!!found !== !!share) { share = found; send('share', { on: !!found, kind: found?.kind || '' }); }
       }
     } catch { /* helper restarting */ }
-    if (tick % 2 === 0) { // every 6 s: installs and builds
+    if (tick % 2 === 0) { // every 6 s: installs and builds, play time
+      games?.tick(6).catch(() => {});
       try {
         const now = (await hub.call('jobs')) || [];
         const seen = new Set();

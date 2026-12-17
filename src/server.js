@@ -304,6 +304,11 @@ async function handleHttp(req, res) {
 
     // --- smooth live video of one screen (needs a one-time ticket from the logged-in connection)
     if (p === '/api/stream') return stream.serve(req, res, url);
+    if (p === '/api/cover') { // a game's cover picture (src/games.js); the key comes with the games list
+      const f = await hubMgr.gameCover(url.searchParams.get('id'), url.searchParams.get('k'));
+      if (!f) return send(res, 404, 'no cover', 'text/plain');
+      res.writeHead(200, { 'Content-Type': /\.png$/i.test(f) ? 'image/png' : 'image/jpeg', 'Cache-Control': 'max-age=86400' }); return fs.createReadStream(f).pipe(res);
+    }
     // --- files page: download a PC file / upload a phone file (one-time tickets too)
     if (p === '/api/file' || p.startsWith('/api/file/')) return transfer.download(req, res, url);
     if (p === '/api/upload') return transfer.upload(req, res, url);

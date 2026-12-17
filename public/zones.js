@@ -17,12 +17,12 @@ const Z = {
   drag: false,
 };
 // The owner removed the git and VS code pages (zCode is kept; add 'code' back here to bring it back).
-const ZONES = ['media', 'web', 'files', 'focus', 'display', 'quick', 'sys', 'docker', 'dev']; // everyday first, then pc controls, then dev
+const ZONES = ['media', 'web', 'files', 'focus', 'games', 'display', 'quick', 'sys', 'docker']; // everyday first, then pc controls, then dev
 if (Z.zone === 'power') { Z.zone = 'quick'; LS.set('qTab', 'power'); } // power is a tab of quick now
 /** Pages shown in the menu: the PC's settings window can hide some. */
 const zonesShown = () => { const h = state.settings?.hiddenZones || []; const v = ZONES.filter((z) => !h.includes(z)); return v.length ? v : ZONES; };
 if (Z.zone === 'apps') Z.zone = 'web'; // apps opens from the start button now
-const PAGE_ONLY = ['settings', 'game']; // pages that open on their own, not listed in the menu
+const PAGE_ONLY = ['settings']; // pages that open on their own, not listed in the menu
 if (!ZONES.includes(Z.zone) && !PAGE_ONLY.includes(Z.zone)) Z.zone = 'web'; // a removed page was last open (settings opens from Start)
 const SVGNS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs = {}) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
@@ -114,7 +114,7 @@ function watch() {
     topics.push('stats');
     if (Z.zone === 'media') topics.push('media', 'sessions');
     if (Z.zone === 'media' && Z.spotify.mediaTab === 'obs') topics.push('obs');
-    if (Z.zone === 'display' || Z.zone === 'quick') topics.push('windows');
+    if (Z.zone === 'display' || Z.zone === 'quick' || Z.zone === 'games') topics.push('windows');
   }
   send({ t: 'watch', topics }, true);
 }
@@ -243,7 +243,7 @@ function renderZone() {
   if (!(Z.zone === 'apps' && Z.appsEl && stage.firstChild === Z.appsEl)) stage.innerHTML = '';
   ctx.innerHTML = '';
   stage.className = 'zstage z-' + Z.zone;
-  try { ({  code: zCode, web: zWeb, files: zFiles, focus: zFocus, quick: zQuick, docker: zDocker, dev: zDev, game: zGame, settings: zSettings, media: zMedia, display: zDisplay, sys: zSys })[Z.zone](stage, ctx); }
+  try { ({  code: zCode, web: zWeb, files: zFiles, focus: zFocus, quick: zQuick, docker: zDocker, games: zGames, settings: zSettings, media: zMedia, display: zDisplay, sys: zSys })[Z.zone](stage, ctx); }
   catch (e) { stage.append(div('dim small pad', 'this page hit an error: ' + e.message + ' · ' + String(e.stack || '').split('\n')[1]?.trim())); console.error(e); }
   fitLabels(stage); fitLabels(ctx);
 }
@@ -2740,8 +2740,7 @@ const AUTO_RULES = [
   ['media', () => { Z.spotify.mediaTab = 'obs'; LS.set('mediaTab', 'obs'); }, (a) => a === 'obs64' || a === 'obs32'],
   ['web', () => { Z.webRemote = true; }, (a, t) => /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/.test(a) && VIDEO_SITE.test(t)], // a video playing: the remote
   ['web', () => { Z.webRemote = false; }, (a) => /^(chrome|msedge|firefox|brave|opera|vivaldi|arc)$/.test(a)],
-  ['game', () => gameStart(), (a, t, f) => !!f.game],
-  ['dev', null, (a) => /^(code|code - insiders|cursor)$/.test(a)],
+  ['games', () => gameStart(), (a, t, f) => !!f.game],
   ['files', null, (a) => a === 'explorer'],
   ['docker', null, (a) => /^docker desktop$|^docker$/.test(a)],
   ['sys', null, (a) => /^(taskmgr|resmon|perfmon)$/.test(a)],
@@ -2755,7 +2754,6 @@ function zAutoZone(f) {
   // newer Windows 11 runs Start (and its search) in SearchHost
   if (a === 'startmenuexperiencehost' || a === 'searchhost') { if (!Z.startOpen && !Z.typing && !document.querySelector('.afold-bg, dialog[open]')) { startOpen(); Z.startAuto = true; } return; }
   if (Z.startAuto) { Z.startAuto = false; if (Z.startOpen) startClose(); }
-  if (/^(code|code - insiders|cursor)$/.test(a) && / - (visual studio code|cursor)$/i.test(t)) { const was = Z.devTitle; Z.devTitle = t; if (Z.zone === 'dev' && devName(was) !== devName(t)) { Z.dev = null; devLoad(true); } }
   if (!f.game && Z.gaming) gameEnd(); // left the game: put things back
   const rule = AUTO_RULES.find(([, , test]) => test(a, t, f));
   if (!rule) { if (!/^(searchhost|shellexperiencehost|startmenuexperiencehost|lockapp)$/.test(a)) Z.autoLast = null; return; } // other apps: stay where you are
@@ -2774,81 +2772,10 @@ function zAutoZone(f) {
   }, 600);
 }
 
-// ------------------------------------------------------------------ dev: the project open in VS Code on the pc (src/dev.js)
-const devName = (t) => { const p = String(t || '').split(' - '); return p.length > 1 ? p[p.length - 2] : ''; };
-function devLoad(force) {
-  if (!Z.devTitle || (Z.devBusy && Date.now() - Z.devAt < 10000) || (!force && Date.now() - (Z.devAt || 0) < 4000)) return;
-  Z.devBusy = true; Z.devAt = Date.now();
-  const cb = (d) => { Z.devBusy = false; const c = JSON.stringify(d) !== JSON.stringify(Z.dev); Z.dev = d; if (c && zonesActive() && Z.zone === 'dev' && !document.querySelector('.afold-bg')) renderZone(); };
-  cb.onErr = (m) => { Z.devBusy = false; Z.dev = { err: m }; if (Z.zone === 'dev') renderZone(); };
-  dispCall({ op: 'devstate', title: Z.devTitle }, cb);
-}
-setInterval(() => { if (zonesActive() && Z.zone === 'dev' && !document.hidden) devLoad(); }, 5000);
-function zDev(stage, ctx) {
-  devLoad(); const D = Z.dev;
-  const page = div('kpage dpage');
-  if (!Z.devTitle) { const c = div('knone'); c.append(iconSvg('code', 46), div('knone-t', 'open a project in VS Code on the pc'), div('dim small', 'this page shows its git, scripts and containers')); page.append(c); stage.append(page); return; }
-  if (!D) { page.append(div('skel', ''), div('skel', '')); stage.append(page); return; }
-  if (D.err || !D.dir) { const c = div('knone'); c.append(iconSvg('code', 46), div('knone-t', D.err || `can't find the folder of "${D.name || devName(Z.devTitle)}"`), div('dim small', 'open it once with File › Open Folder in VS Code')); page.append(c); stage.append(page); return; }
-  // project: name, folder, git
-  const top = div('qcard on dtop'); const h = div('qc-h'); h.append(iconSvg('code', 18), span('qc-n', D.name)); top.append(h, div('dim small dpath', D.dir));
-  if (D.git) {
-    const g = div('dgit'); g.append(span('dchip', '⎇ ' + D.git.branch));
-    if (D.git.ahead) g.append(span('dchip c-cyan', '↑' + D.git.ahead + ' to push')); if (D.git.behind) g.append(span('dchip c-amber', '↓' + D.git.behind + ' to pull'));
-    g.append(span('dchip ' + (D.git.changed ? 'c-amber' : 'c-green'), D.git.changed ? D.git.changed + ' changed' : 'clean'));
-    top.append(g);
-  } else top.append(div('dim small', 'not a git folder'));
-  page.append(top);
-  // scripts from package.json: tap = run it in a terminal on the pc, in the project folder
-  if (D.scripts?.length) {
-    page.append(div('dsec', 'scripts · runs in a terminal on the pc'));
-    const tiles = div('dtiles');
-    const main = /^(dev|start|serve|watch)$/;
-    for (const sc of [...D.scripts].sort((a, b) => main.test(b) - main.test(a))) {
-      const b = el('button', 'qt dtile' + (main.test(sc) ? ' on' : '')); b.append(iconSvg(main.test(sc) ? 'play' : /test/.test(sc) ? 'flask' : /build/.test(sc) ? 'box' : 'terminal', 16), span('qt-l', sc));
-      b.onclick = () => { vibrate(10); dispCall({ op: 'devrun', title: Z.devTitle, script: sc }, (d) => toast('running · ' + d.cmd)); };
-      tiles.append(b);
-    }
-    page.append(tiles);
-  }
-  // containers of this folder
-  const cs = D.docker?.containers || [];
-  if (cs.length) {
-    const up = cs.filter((c) => c.state === 'running').length; const proj = cs[0].project;
-    const bar = div('dsec'); bar.append(span('', `containers · ${up}/${cs.length} up`));
-    if (proj) { const b = el('button', 'fbtn dproj', up ? 'stop all' : 'start all'); b.onclick = () => { vibrate(10); b.textContent = '…'; dispCall({ op: 'dockerproject', project: proj, what: up ? 'stop' : 'start' }, () => { Z.dev = null; devLoad(true); }); }; bar.append(b); }
-    page.append(bar);
-    const row = div('dcont');
-    for (const c of cs) { const x = div('dchip ' + (c.state === 'running' ? 'c-green' : 'dim')); x.textContent = `${c.state === 'running' ? '●' : '○'} ${c.service || c.name}${c.ports?.length ? ' · ' + c.ports[0].split(':')[0] : ''}`; row.append(x); }
-    page.append(row);
-  }
-  stage.append(page);
-  // right: changed files
-  if (D.git?.files?.length) {
-    ctx.append(head('changed files', String(D.git.changed)));
-    const box = div('files');
-    for (const f of D.git.files) { const r = div('file'); r.append(span(/A|\?/.test(f.s) ? 'c-green' : /D/.test(f.s) ? 'c-red' : 'c-amber', f.s), span('fname', f.f)); box.append(r); }
-    ctx.append(box);
-  } else if (D.git) ctx.append(head('changed files'), div('dim small pad', 'nothing changed'));
-}
-
 // ------------------------------------------------------------------ things happening on the pc (src/watch.js)
-/** Games: do not disturb on, night light off while playing (put back after), and this phone dims. */
-function gameStart() {
-  if (Z.gaming) return; Z.gaming = { dnd: null, night: null, quiet: true };
-  dispCall({ op: 'state' }, (d) => {
-    if (!Z.gaming) return; Z.gaming = { dnd: !!d.dnd, night: !!d.night };
-    if (!d.dnd) dispCall({ op: 'dnd', on: true }); if (d.night) dispCall({ op: 'night', on: false });
-    toast('game on · do not disturb on' + (d.night ? ', night light off' : ''));
-  });
-  document.body.classList.add('pc-gaming');
-}
-function gameEnd() {
-  const G = Z.gaming; Z.gaming = null; document.body.classList.remove('pc-gaming');
-  if (Z.zone === 'game') setZone(zonesShown()[0]);
-  if (!G || G.dnd === null || !G.quiet) return;
-  if (!G.dnd) dispCall({ op: 'dnd', on: false }); if (G.night) dispCall({ op: 'night', on: true });
-}
+/** A game came to the front: quiet mode on and this phone dims; leaving puts both back. */
+function gameStart() { if (Z.gaming) return; Z.gaming = true; gameQuiet(true); document.body.classList.add('pc-gaming'); toast('game on · quiet mode on'); }
+function gameEnd() { Z.gaming = false; document.body.classList.remove('pc-gaming'); gameQuiet(false); if (Z.zone === 'games') renderZone(); }
 const fmtDur = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? s + ' s' : Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's'; };
 function pcEvent(m) {
   const follow = LS.get('followPc', true);
@@ -2900,30 +2827,151 @@ const fmtSize = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : 
 /** After (re)connecting: what's already going on. */
 function pcSync() { dispCall({ op: 'pcnow' }, (d) => { Z.meetLive = d.meet.on ? d.meet : null; Z.share = d.share.on ? d.share : null; Z.jobs = d.jobs; shareBar(); jobsChip(); }); }
 
-/** Game view: GPU temperature and load, CPU, RAM, quiet mode, screenshot. Opens when a game (or any full-screen app) is in front. */
-function zGame(stage) {
-  const G = Z.gaming || {}; const page = div('gpage');
-  const t = div('gtitle'); t.append(iconSvg('zap', 18), span('', state.focus?.title || 'game')); page.append(t);
-  const tiles = div('gtiles');
-  const tile = (k, label) => { const b = div('gtile'); b.append(span('gt-v', '–'), span('gt-l', label)); b.dataset.k = k; tiles.append(b); };
-  tile('gtemp', 'gpu °c'); tile('guse', 'gpu load'); tile('cpu', 'cpu'); tile('ram', 'ram');
-  page.append(tiles);
-  const row = div('grow');
-  const q = el('button', 'qt' + (G.quiet ? ' on' : '')); q.append(iconSvg('moon', 18), span('qt-l', 'quiet mode'), span('qt-s dim', G.quiet ? 'do not disturb on · night light off' : 'off'));
-  q.onclick = () => { vibrate(8); if (!Z.gaming) return; const on = !Z.gaming.quiet; Z.gaming.quiet = on;
-    dispCall({ op: 'dnd', on: on ? true : !!Z.gaming.dnd }); if (Z.gaming.night) dispCall({ op: 'night', on: !on }); toast(on ? 'quiet mode on' : 'quiet mode off'); renderZone(); };
-  const sh = el('button', 'qt'); sh.append(iconSvg('camera', 18), span('qt-l', 'screenshot'), span('qt-s dim', 'saved in Pictures › Screenshots'));
-  sh.onclick = () => { vibrate([10, 30, 10]); dispCall({ op: 'gamesnap' }, () => toast('screenshot saved · Pictures › Screenshots')); };
-  const dim = el('button', 'qt' + (document.body.classList.contains('pc-gaming') ? ' on' : '')); dim.append(iconSvg('sun', 18), span('qt-l', 'dim this phone'), span('qt-s dim', 'easier on the eyes while you play'));
-  dim.onclick = () => { vibrate(6); document.body.classList.toggle('pc-gaming'); renderZone(); };
-  row.append(q, sh, dim); page.append(row);
-  stage.append(page);
+// ------------------------------------------------------------------ games: the library, what's playing, game tools (src/games.js)
+const fmtPlay = (s) => (s >= 3600 ? Math.floor(s / 3600) + 'h ' : '') + Math.max(s < 60 ? 0 : 1, Math.floor((s % 3600) / 60)) + 'm';
+function gamesLoad(fresh) { dispCall({ op: 'gameslist', fresh }, (d) => { Z.games = d; if (zonesActive() && Z.zone === 'games' && !Z.typing && !document.querySelector('.afold-bg')) renderZone(); }); }
+function gamesPoll() {
+  dispCall({ op: 'gamesstate' }, (d) => {
+    const runWas = JSON.stringify(Z.gst?.running); Z.gst = d;
+    if (!zonesActive() || Z.zone !== 'games') return;
+    if (runWas !== JSON.stringify(d.running) && !Z.typing && !document.querySelector('.afold-bg')) renderZone(); else gamesSide();
+  });
+}
+setInterval(() => { if (zonesActive() && Z.zone === 'games' && !document.hidden) gamesPoll(); }, 5000);
+const gameCover = (g) => {
+  const box = div('gcov'); box.dataset.letter = g.name.replace(/^(the|a)\s+/i, '').slice(0, 1).toUpperCase();
+  const src = g.cover ? `/api/cover?id=${encodeURIComponent(g.id)}&k=${Z.games.key}` : g.coverUrl;
+  if (src) { const im = el('img'); im.loading = 'lazy'; im.alt = ''; im.src = src; im.onerror = () => { if (g.coverUrl && im.src !== g.coverUrl) im.src = g.coverUrl; else im.remove(); }; box.append(im); }
+  return box;
+};
+function gamePlay(g) { vibrate(12); toast('starting ' + g.name); dispCall({ op: 'gameplay', id: g.id }, () => setTimeout(gamesPoll, 4000)); }
+function gameCloseAsk(g) {
+  dockerConfirm(`close ${g.name}?`, g.name, 'unsaved progress in the game is lost.', 'close game', () => dispCall({ op: 'gameclose', id: g.id }, () => { toast(g.name + ' closed'); setTimeout(gamesPoll, 1500); }));
+}
+/** Game mode: pick which open apps to close (nothing closes without this), then quiet mode on. */
+function gameModeSheet() {
+  const keep = /^(explorer|phone deck|phonedeck|textinputhost|shellexperiencehost|applicationframehost|steam|steamwebhelper|epicgameslauncher|xboxpcapp|galaxyclient|eadesktop|battle\.net|riotclientux)$/i;
+  const wins = (Z.windows || []).filter((w) => w.app && !keep.test(w.app) && !(Z.gaming && w.app === state.focus?.app));
+  appSheet('game mode', (sh, close) => {
+    sh.append(div('dim small', wins.length ? 'close these apps to free up the pc? tick the ones to close. unsaved work in them may ask first.' : 'no other apps are open.'));
+    const pick = new Set(wins.map((w) => w.hwnd));
+    const list = div('gm-list');
+    for (const w of wins) {
+      const r = el('button', 'gm-row on'); r.append(span('gm-c', '✓'), span('gm-a', w.app), span('gm-t dim', w.title || ''));
+      r.onclick = () => { vibrate(5); pick.has(w.hwnd) ? pick.delete(w.hwnd) : pick.add(w.hwnd); r.classList.toggle('on'); r.firstChild.textContent = pick.has(w.hwnd) ? '✓' : ''; go.lastChild.textContent = label(); };
+      list.append(r);
+    }
+    const label = () => (pick.size ? `close ${pick.size} & go` : 'just quiet mode');
+    const row = div('fconf-b'); const no = el('button', 'fconf-no', 'cancel'); no.onclick = close;
+    const go = el('button', 'fconf-yes gm-go'); go.append(iconSvg('zap', 15), span('', label()));
+    go.onclick = () => { vibrate(15); close(); for (const h of pick) send({ t: 'win', op: 'close', hwnd: h, rid: newRid() }); gameQuiet(true); toast(pick.size ? `closing ${pick.size} apps · quiet mode on` : 'quiet mode on'); };
+    row.append(no, go); sh.append(list, row);
+  });
+}
+/** Quiet mode: do not disturb on, night light off; off puts both back. */
+function gameQuiet(on) {
+  dispCall({ op: 'state' }, (d) => {
+    if (on) { if (!Z.quietWas) Z.quietWas = { dnd: !!d.dnd, night: !!d.night }; if (!d.dnd) dispCall({ op: 'dnd', on: true }); if (d.night) dispCall({ op: 'night', on: false }); }
+    else if (Z.quietWas) { if (!Z.quietWas.dnd) dispCall({ op: 'dnd', on: false }); if (Z.quietWas.night) dispCall({ op: 'night', on: true }); Z.quietWas = null; }
+    if (Z.zone === 'games') renderZone();
+  });
+}
+/** The side panel: play time today, controllers, Steam downloads. Updated in place every poll. */
+function gamesSide() {
+  const box = document.querySelector('.gside'); if (!box) return; box.innerHTML = '';
+  const S = Z.gst || {}; const G = Z.games?.games || [];
+  const card = (icon, title) => { const c = div('scard gs'); const h = div('gs-h'); h.append(iconSvg(icon, 15), span('', title)); c.append(h); box.append(c); return c; };
+  const today = Object.entries(S.today || Z.games?.today || {}).sort((a, b) => b[1] - a[1]);
+  const t = card('clock', 'played today');
+  if (!today.length) t.append(div('dim small', 'nothing yet'));
+  else { t.append(div('gs-big', fmtPlay(today.reduce((a, [, s]) => a + s, 0)))); for (const [id, s] of today.slice(0, 3)) t.append(div('gs-r', (G.find((g) => g.id === id)?.name || id) + ' · ' + fmtPlay(s))); }
+  const p = card('battery', 'controller');
+  if (!S.pads?.length) p.append(div('dim small', 'none connected'));
+  for (const c of S.pads || []) {
+    const r = div('gs-r'); const wired = c.type === 1;
+    const bar = div('gs-bat'); for (let i = 0; i < 3; i++) bar.append(div(i < c.level ? 'on' : ''));
+    r.append(span('', `#${c.n} `), wired ? span('dim', 'wired') : bar, wired ? '' : span('dim', ['empty', 'low', 'half', 'full'][c.level] || ''));
+    if (!wired && c.level <= 1) r.classList.add('low'); p.append(r);
+  }
+  if (S.downloads?.length) {
+    const d = card('download', 'steam downloads');
+    for (const x of S.downloads) { const pc = Math.floor(100 * x.done / x.total); const r = div('gs-r', `${x.name} · ${pc}%`); const b = div('gs-prog'); b.append(div('', '')); b.firstChild.style.width = pc + '%'; d.append(r, b); }
+  }
+}
+/** Live numbers while playing: GPU temperature and load, CPU, RAM. */
+function gameStats(box) {
+  const tile = (k, label) => { const b = div('gtile'); b.append(span('gt-v', '–'), span('gt-l', label)); b.dataset.k = k; box.append(b); };
+  tile('gtemp', 'gpu °c'); tile('guse', 'gpu'); tile('cpu', 'cpu'); tile('ram', 'ram');
   const paint = () => {
-    const s = Z.stats[Z.stats.length - 1]; if (!s || !page.isConnected) return;
+    const s = Z.stats[Z.stats.length - 1]; if (!s) return;
     const v = { gtemp: s.gpu ? s.gpu.temp : '–', guse: s.gpu ? s.gpu.use + '%' : '–', cpu: Math.round(s.cpu) + '%', ram: Math.round(100 * s.ram / s.ramTotal) + '%' };
-    for (const b of page.querySelectorAll('.gtile')) { b.firstChild.textContent = v[b.dataset.k]; if (b.dataset.k === 'gtemp') b.classList.toggle('hot', s.gpu?.temp >= 80); }
+    for (const b of box.querySelectorAll('.gtile')) { b.firstChild.textContent = v[b.dataset.k]; if (b.dataset.k === 'gtemp') b.classList.toggle('hot', s.gpu?.temp >= 80); }
   };
-  paint(); clearInterval(Z.gameTick); Z.gameTick = setInterval(() => { if (!page.isConnected) return clearInterval(Z.gameTick); paint(); }, 1000);
+  paint(); clearInterval(Z.gameTick); Z.gameTick = setInterval(() => { if (!box.isConnected) return clearInterval(Z.gameTick); paint(); }, 1000);
+}
+function zGames(stage, ctx) {
+  if (!Z.games) { gamesLoad(); gamesPoll(); stage.append(div('dim pad', 'looking for games…')); return; }
+  if (!Z.gst) gamesPoll();
+  const G = Z.games.games; const run = Z.gst?.running || []; const favs = LS.get('gameFavs', []);
+  const page = div('gpage');
+  // now playing (a game from the library running, or any game/full-screen app in front) — else "continue"
+  const now = G.filter((g) => run.includes(g.id)).sort((a, b) => b.last - a.last)[0] || (Z.gaming ? { name: (state.focus?.title || 'game'), id: '' } : null);
+  const last = G.filter((g) => g.last).sort((a, b) => b.last - a.last)[0];
+  if (now) {
+    const card = div('gnow'); if (now.id) card.append(gameCover(now));
+    const body = div('gnow-b');
+    const h = div('gnow-h'); h.append(span('gnow-tag', '● playing'), span('gnow-n', now.name)); body.append(h);
+    const stats = div('gtiles'); gameStats(stats); body.append(stats);
+    const tools = div('gtools');
+    const tool = (icon, label, on, fn) => { const b = el('button', 'gtool' + (on ? ' on' : '')); b.append(iconSvg(icon, 18), span('', label)); b.onclick = () => { vibrate(10); fn(b); }; tools.append(b); };
+    tool('moon', 'quiet', !!Z.quietWas, () => gameQuiet(!Z.quietWas));
+    tool('camera', 'screenshot', false, () => dispCall({ op: 'gamesnap' }, () => toast('screenshot saved · Pictures › Screenshots')));
+    tool('video', 'last 30 s', false, () => dispCall({ op: 'gameclip' }, () => toast('clip saved · Videos › Captures (needs Game Bar background recording on)')));
+    tool(Z.gMic ? 'micoff' : 'mic', Z.gMic ? 'mic off' : 'mic on', Z.gMic, () => dispCall({ op: 'focusmic', muted: !Z.gMic }, (d) => { Z.gMic = d.muted; toast(d.muted ? 'mic muted' : 'mic on'); renderZone(); }));
+    tool('sun', 'dim phone', document.body.classList.contains('pc-gaming'), () => { document.body.classList.toggle('pc-gaming'); renderZone(); });
+    if (now.id) tool('x', 'close game', false, () => gameCloseAsk(now));
+    body.append(tools); card.append(body); page.append(card);
+    if (Z.gMic === undefined) dispCall({ op: 'focusstate' }, (d) => { if (Z.gMic === undefined) { Z.gMic = !!d.muted; if (Z.zone === 'games') renderZone(); } });
+  } else if (last) {
+    const card = div('gnow gcont'); card.append(gameCover(last));
+    const body = div('gnow-b'); const h = div('gnow-h'); h.append(span('gnow-tag dim', 'continue'), span('gnow-n', last.name)); body.append(h);
+    const play = el('button', 'gplay'); play.append(iconSvg('play', 20), span('', 'play')); play.onclick = () => gamePlay(last);
+    body.append(play); card.append(body); page.append(card);
+  }
+  // search, tabs, game mode
+  const bar = div('gbar');
+  const q = el('input', 'asearch gq'); q.placeholder = `search ${G.length} games`; q.value = Z.gQ || ''; q.enterKeyHint = 'search'; q.autocapitalize = 'off';
+  q.onfocus = () => { Z.typing = true; }; q.onblur = () => { setTimeout(() => { Z.typing = false; }, 300); };
+  q.oninput = () => { Z.gQ = q.value; fill(); };
+  bar.append(q);
+  const tab = LS.get('gTab', 'all');
+  for (const t of ['all', 'recent', 'favourites']) { const b = el('button', 'chip' + (t === tab ? ' on' : ''), t); b.onclick = () => { vibrate(6); LS.set('gTab', t); renderZone(); }; bar.append(b); }
+  const gm = el('button', 'chip gm'); gm.append(iconSvg('zap', 14), span('', 'game mode')); gm.onclick = () => { vibrate(8); gameModeSheet(); }; bar.append(gm);
+  page.append(bar);
+  const grid = div('ggrid'); page.append(grid);
+  function fill() {
+    grid.innerHTML = '';
+    const ql = (Z.gQ || '').toLowerCase();
+    let list = G.filter((g) => !ql || g.name.toLowerCase().includes(ql));
+    if (tab === 'recent') list = list.filter((g) => g.last).sort((a, b) => b.last - a.last).slice(0, 12);
+    else if (tab === 'favourites') list = list.filter((g) => favs.includes(g.id));
+    else list = list.sort((a, b) => (favs.includes(b.id) - favs.includes(a.id)) || a.name.localeCompare(b.name));
+    if (!list.length) grid.append(div('dim pad', !G.length ? 'no games found on this pc yet · steam, epic, xbox, gog, ea, battle.net and riot games show here once installed' : tab === 'favourites' && !ql ? 'tap ☆ on a game to add it here' : 'nothing matches'));
+    for (const g of list) {
+      const t = el('button', 'gcard' + (run.includes(g.id) ? ' run' : '')); t.append(gameCover(g), span('gc-n', g.name), span('gc-s', g.src));
+      const fav = el('span', 'gc-fav' + (favs.includes(g.id) ? ' on' : ''), favs.includes(g.id) ? '★' : '☆');
+      fav.onclick = (e) => { e.stopPropagation(); vibrate(6); const f = LS.get('gameFavs', []); LS.set('gameFavs', f.includes(g.id) ? f.filter((x) => x !== g.id) : [...f, g.id]); renderZone(); };
+      t.append(fav);
+      let held = 0; let timer;
+      t.addEventListener('pointerdown', () => { held = 0; timer = setTimeout(() => { held = 1; vibrate(25); run.includes(g.id) ? gameCloseAsk(g) : toast(g.name + ' is not running'); }, 550); });
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) t.addEventListener(ev, () => clearTimeout(timer));
+      t.oncontextmenu = (e) => e.preventDefault();
+      t.onclick = () => { if (held) return; run.includes(g.id) ? toast(g.name + ' is running · hold to close') : gamePlay(g); };
+      grid.append(t);
+    }
+  }
+  fill(); stage.append(page);
+  ctx.append(div('gside')); gamesSide();
 }
 
 /** This app's own settings, in the same style as the other pages (opens from Start). */

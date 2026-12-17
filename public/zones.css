@@ -1043,19 +1043,6 @@ button.wrow:active { border-color: var(--green); }
 .zb-mark { width: 36px; height: 36px; margin: -9px -4px -9px -8px; display: none; }
 .z.offline .zb-mark[src] { display: block; }
 
-/* ---------- dev page: the VS Code project on the pc ---------- */
-.z-dev { display: flex; flex-direction: column; }
-.dpage { overflow-y: auto; }
-.dtop .dpath { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dgit { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.dchip { font-size: 11px; padding: 4px 9px; border-radius: 9px; border: 1px solid var(--line); background: #ffffff06; white-space: nowrap; }
-.dsec { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; margin-top: 4px; }
-.dsec .dproj { margin-left: auto; padding: 5px 12px; font-size: 11px; text-transform: none; letter-spacing: 0; }
-.dtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
-.dtile { flex-direction: row; align-items: center; gap: 8px; }
-.dtile .qt-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dcont { display: flex; flex-wrap: wrap; gap: 6px; }
-
 /* ---------- things happening on the pc ---------- */
 .pc-share { position: fixed; top: 0; left: 0; right: 0; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 8px 14px calc(8px) max(14px, env(safe-area-inset-left)); background: var(--red); color: #1a0505; font-weight: 700; font-size: 13px; }
 .pc-share-x { margin-left: auto; border: 0; border-radius: 8px; padding: 6px 14px; background: #1a0505; color: #fff; font: inherit; font-size: 12px; }
@@ -1075,14 +1062,53 @@ body.pc-gaming::after { content: ''; position: fixed; inset: 0; z-index: 70; bac
 .vr-b:active { transform: scale(.95); border-color: var(--green); }
 .vr-pp { padding: 20px 34px; border-color: #4ADE8088; background: #4ADE8018; color: var(--green); font-size: 12px; }
 
-/* ---------- game view ---------- */
-.z-game { display: flex; flex-direction: column; }
-.gpage { flex: 1; display: flex; flex-direction: column; gap: 12px; justify-content: center; }
-.gtitle { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.gtitle svg { color: var(--amber); flex: none; }
-.gtiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.gtile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 6px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel-2); }
-.gt-v { font-size: 30px; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums; }
-.gt-l { font-size: 11px; color: var(--dim); letter-spacing: .05em; text-transform: uppercase; }
+/* ---------- games page ---------- */
+.z-games { display: flex; flex-direction: column; overflow: hidden; }
+.gpage { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.gnow { display: flex; gap: 14px; padding: 12px; border-radius: 16px; border: 1px solid #4ADE8055; background: linear-gradient(120deg, #4ADE8014, var(--panel-2)); flex: none; }
+.gnow .gcov { width: 92px; flex: none; }
+.gnow-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+.gnow-h { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.gnow-tag { font-size: 11px; color: var(--green); letter-spacing: .06em; text-transform: uppercase; flex: none; }
+.gnow-n { font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gcont .gcov { width: 70px; } .gcont .gnow-b { flex-direction: row; align-items: center; justify-content: space-between; }
+.gplay { display: flex; align-items: center; gap: 8px; padding: 12px 26px; border-radius: 12px; border: 0; background: var(--green); color: #052010; font: inherit; font-weight: 700; flex: none; }
+.gtiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.gtile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+.gt-v { font-size: 22px; font-weight: 700; color: var(--green); font-variant-numeric: tabular-nums; }
+.gt-l { font-size: 10px; color: var(--dim); letter-spacing: .05em; text-transform: uppercase; }
 .gtile.hot .gt-v { color: var(--red); }
-.grow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.gtools { display: flex; gap: 6px; }
+.gtool { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 2px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 10px; }
+.gtool.on { border-color: #4ADE8088; color: var(--green); background: #4ADE8014; }
+.gtool:active { transform: scale(.95); }
+.gbar { display: flex; gap: 6px; align-items: center; flex: none; }
+.gbar .gq { flex: 1; min-width: 0; }
+.gbar .gm { display: flex; gap: 5px; align-items: center; color: var(--amber); border-color: #FBBF2466; }
+.ggrid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; align-content: start; padding-bottom: 8px; }
+.gcard { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.gcard:active .gcov { transform: scale(.96); }
+.gcov { position: relative; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: linear-gradient(150deg, #1d2a22, #0e1511); }
+.gcov::before { content: attr(data-letter); position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; font-weight: 700; color: #4ADE8066; }
+.gcov img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gcard.run .gcov { border-color: var(--green); box-shadow: 0 0 0 2px #4ADE8044; }
+.gcard.run .gcov::after { content: '● playing'; position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; border-radius: 6px; background: #000a; color: var(--green); font-size: 9px; }
+.gc-n { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-s { font-size: 9px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; margin-top: -3px; }
+.gc-fav { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; background: #000a; color: var(--dim); font-size: 14px; }
+.gc-fav.on { color: var(--amber); }
+.gside { display: flex; flex-direction: column; gap: 10px; }
+.gs { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
+.gs-h { display: flex; gap: 6px; align-items: center; color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.gs-big { font-size: 24px; font-weight: 700; color: var(--green); }
+.gs-r { display: flex; gap: 6px; align-items: center; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-r.low { color: var(--red); }
+.gs-bat { display: flex; gap: 2px; } .gs-bat div { width: 9px; height: 12px; border-radius: 2px; background: var(--line); } .gs-bat div.on { background: var(--green); }
+.gs-r.low .gs-bat div.on { background: var(--red); }
+.gs-prog { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; } .gs-prog div { height: 100%; background: var(--cyan); }
+.gm-list { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; margin: 10px 0; }
+.gm-row { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; text-align: left; }
+.gm-row.on { border-color: #FBBF2488; }
+.gm-c { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 5px; border: 1px solid var(--line); color: var(--amber); font-size: 12px; }
+.gm-a { flex: none; font-weight: 700; font-size: 12px; } .gm-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.gm-go { background: var(--amber) !important; color: #1a1200 !important; }
