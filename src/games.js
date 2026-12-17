@@ -217,10 +217,15 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
   }
   const steamArt = (id, kind) => `https://shared.steamstatic.com/store_item_assets/steam/apps/${id}/${kind}.jpg`;
   let procs = []; let procsAt = 0;
+  let titles = []; let wins = new Map(); // Google Play Games titles run inside its emulator: found by their window ("Clash of Clans - account")
   async function running() {
-    if (Date.now() - procsAt > 4000) { procs = (await hub.call('procpaths').catch(() => [])) || []; procsAt = Date.now(); }
+    if (Date.now() - procsAt > 4000) { [procs, titles] = await Promise.all([hub.call('procpaths').catch(() => []), hub.call('titles').catch(() => [])]); procs = procs || []; titles = titles || []; procsAt = Date.now(); }
     const games = await list();
-    const out = new Map();
+    const out = new Map(); wins = new Map();
+    for (const g of games.filter((x) => x.src === 'play games')) {
+      const w = titles.find((t) => t.title === g.name || t.title.startsWith(g.name + ' - '));
+      if (w) { out.set(g.id, []); wins.set(g.id, w.hwnd); }
+    }
     for (const p of procs) {
       const g = games.find((x) => x.dir && p.path.toLowerCase().startsWith(x.dir.toLowerCase().replace(/\\?$/, '\\')));
       if (g) (out.get(g.id) || out.set(g.id, []).get(g.id)).push(p.pid);
@@ -260,6 +265,7 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
       case 'gamelauncher': { const l = launchers.find((x) => x.name === m.name); if (!l) throw new Error('Not installed'); if (l.startId) await launchApp(l.startId); else await openTarget(l.open); return { ok: true }; }
       case 'gameclose': { // the phone asked first
         const pids = (await running()).get(m.id); if (!pids) throw new Error('It is not running');
+        if (wins.has(m.id)) { await hub.call('close', wins.get(m.id)); procsAt = 0; return { ok: true }; } // its window closes; the emulator stays for the next game
         for (const pid of pids) execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => {});
         procsAt = 0; return { ok: true };
       }

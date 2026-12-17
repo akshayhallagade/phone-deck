@@ -840,7 +840,8 @@ function Get-StartPins {
 }
 function Start-App([string]$b64) {
   $id = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64))
-  Start-Process explorer.exe ('shell:AppsFolder\' + $id)
+  # Start entries that are links (googleplaygames://, steam://) open as links; the rest by their Start id
+  if ($id -match '^[a-z][a-z0-9+.-]*://') { Start-Process $id } else { Start-Process explorer.exe ('shell:AppsFolder\' + $id) }
   '"ok"'
 }
 

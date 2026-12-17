@@ -2923,7 +2923,7 @@ function gameStats(box) {
   tile('gtemp', 'gpu °c'); tile('guse', 'gpu'); tile('cpu', 'cpu'); tile('ram', 'ram');
   const paint = () => {
     const s = Z.stats[Z.stats.length - 1]; if (!s) return;
-    const v = { gtemp: s.gpu ? s.gpu.temp : '–', guse: s.gpu ? s.gpu.use + '%' : '–', cpu: Math.round(s.cpu) + '%', ram: Math.round(100 * s.ram / s.ramTotal) + '%' };
+    const v = { gtemp: s.gpu ? Math.round(s.gpu.temp) : '–', guse: s.gpu ? s.gpu.use + '%' : '–', cpu: Math.round(s.cpu) + '%', ram: Math.round(100 * s.ram / s.ramTotal) + '%' };
     for (const b of box.querySelectorAll('.gtile')) { b.firstChild.textContent = v[b.dataset.k]; if (b.dataset.k === 'gtemp') b.classList.toggle('hot', s.gpu?.temp >= 80); }
   };
   paint(); clearInterval(Z.gameTick); Z.gameTick = setInterval(() => { if (!box.isConnected) return clearInterval(Z.gameTick); paint(); }, 1000);

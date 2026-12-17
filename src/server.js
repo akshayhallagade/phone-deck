@@ -395,7 +395,7 @@ function startFocusWatch() {
         // File Explorer: also the folder it shows, so the phone's files page can open the same one
         const path = /^explorer$/i.test(f.app) ? await hubMgr.call('expath').catch(() => '') : undefined;
         // a game? by where its .exe lives (Steam, Epic, Xbox, Riot, EA, Ubisoft, GOG...) or a few known names; asked once per app
-        if (f.app !== focus.gameApp) { focus.gameApp = f.app; const fp = await hubMgr.call('fgpath').catch(() => ({})); const exe = fp?.path || ''; focus.game = GAME_PATH.test(exe) || GAME_EXE.test(f.app) || (/^javaw$/i.test(f.app) && /minecraft/i.test(f.title)) || (!!fp?.full && !NOT_GAME.test(f.app) && !/\\(Windows|Microsoft Office|WindowsApps\\Microsoft\.(?!Minecraft))\\/i.test(exe)); } // full screen counts too, unless it's a browser, video player or office app
+        if (f.app !== focus.gameApp) { focus.gameApp = f.app; const fp = await hubMgr.call('fgpath').catch(() => ({})); const exe = fp?.path || ''; focus.game = GAME_PATH.test(exe) || (/\\Google\\Play Games\\/i.test(exe) && f.title !== 'Google Play Games') || GAME_EXE.test(f.app) || (/^javaw$/i.test(f.app) && /minecraft/i.test(f.title)) || (!!fp?.full && !NOT_GAME.test(f.app) && !/\\(Windows|Microsoft Office|WindowsApps\\Microsoft\.(?!Minecraft))\\/i.test(exe)); } // full screen counts too, unless it's a browser, video player or office app
         broadcast({ t: 'focus', app: f.app, title: f.title, path, game: focus.game || undefined });
       }
     } catch { /* helper restarting */ }
