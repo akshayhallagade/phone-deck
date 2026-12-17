@@ -164,7 +164,7 @@ async function startFolder(startGames) {
   return { games, stores };
 }
 
-function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGames, launchApp, micState }) {
+function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGames, launchApp, micState, accounts }) {
   const coverKey = crypto.randomBytes(12).toString('hex'); // the phone gets this with the list; covers need it
   let lib = null; let libAt = 0; let downloads = []; let launchers = [];
   const file = path.join(dataDir, 'games.json');
@@ -196,7 +196,20 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
       save();
     } finally { namesBusy = false; }
   }
-  const ownedList = () => owned.filter((id) => P.steamApps?.[id]?.t === 'game' && !/benchmark|character creator|filmmaker|steamvr|dedicated server|\bsdk\b|demo$/i.test(P.steamApps[id].n)).map((id) => {
+  // Connected accounts (settings › Game stores) win: Steam's official list is exact; Epic only comes this way.
+  let epicOwned = []; let ownedBusy = false;
+  async function refreshOwned(installed) {
+    if (ownedBusy || !accounts) return; ownedBusy = true;
+    try {
+      const s = await accounts.owned('steam').catch(() => null);
+      if (s?.length) { P.steamApps = P.steamApps || {}; for (const g of s) P.steamApps[g.id] = { n: g.name, t: 'game' }; owned = s.map((g) => g.id).filter((id) => !installed.has('steam:' + id)); save(); }
+      const e = await accounts.owned('epic').catch(() => null) || [];
+      epicOwned = e.filter((g) => !installed.has('epic:' + g.app)).map((g) => ({ id: 'epic:' + g.app, src: 'epic', name: g.n, coverUrl: g.cover,
+        install: `com.epicgames.launcher://apps/${encodeURIComponent(`${g.ns}:${g.cat}:${g.app}`)}?action=install` }));
+    } finally { ownedBusy = false; }
+  }
+  const ownedList = () => [...steamOwnedList(), ...epicOwned].sort((a, b) => a.name.localeCompare(b.name));
+  const steamOwnedList = () => owned.filter((id) => P.steamApps?.[id]?.t === 'game' && !/benchmark|character creator|filmmaker|steamvr|dedicated server|\bsdk\b|demo$/i.test(P.steamApps[id].n)).map((id) => {
     const c = path.join(steamRoot, 'appcache', 'librarycache', id);
     return { id: 'steam:' + id, src: 'steam', name: P.steamApps[id].n, cover: [path.join(c, 'library_600x900.jpg'), path.join(steamRoot, 'appcache', 'librarycache', `${id}_library_600x900.jpg`)].find(exists),
       hero: [path.join(c, 'library_hero.jpg'), path.join(steamRoot, 'appcache', 'librarycache', `${id}_library_hero.jpg`)].find(exists), coverUrl: `https://shared.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900.jpg` };
@@ -216,7 +229,7 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
       launchers = sf.stores.length ? sf.stores : launcherList(s.root); // your own pinned stores win
       findCovers(lib);
       if (sf.failed) libAt = Date.now() - 50000; // the Start list wasn't ready (PC busy): look again in 10 s, not in a minute
-      steamRoot = s.root; owned = steamOwnedIds(s.root, new Set(s.games.map((g) => g.id))); steamNames();
+      steamRoot = s.root; owned = steamOwnedIds(s.root, new Set(s.games.map((g) => g.id))); steamNames(); refreshOwned(new Set(lib.map((g) => g.id)));
       if (!sf.failed) libAt = Date.now();
     }
     return lib;
@@ -300,7 +313,8 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
         return { ok: true };
       }
       case 'gamelauncher': { const l = launchers.find((x) => x.name === m.name); if (!l) throw new Error('Not installed'); if (l.startId) await launchApp(l.startId); else await openTarget(l.open); return { ok: true }; }
-      case 'gameinstall': { // Steam opens its own install window on the pc; nothing downloads until you confirm there
+      case 'gameinstall': { // the store opens its own install window on the pc; nothing downloads until you confirm there
+        const ep = epicOwned.find((g) => g.id === m.id); if (ep) { await openTarget(ep.install); return { ok: true }; }
         const id = String(m.id || '').replace(/^steam:/, ''); if (!/^\d+$/.test(id) || !owned.includes(id)) throw new Error('Not in your Steam library');
         await openTarget(`steam://install/${id}`); return { ok: true };
       }
@@ -323,10 +337,10 @@ function createGames({ hub, input, parseShortcut, openTarget, dataDir, startGame
   /** The cover picture, for /api/cover?id=..&k=.. (only files from the list, only with the key). */
   async function cover(id, key, kind) {
     if (key !== coverKey) return null;
-    const g = (await list()).find((x) => x.id === id) || ownedList().find((x) => x.id === id);
+    const g = (await list()).find((x) => x.id === id) || steamOwnedList().find((x) => x.id === id);
     return (kind === 'hero' ? g?.hero : g?.cover) || null;
   }
-  return { op, tick, cover };
+  return { op, tick, cover, steamRoot: () => steamRoot, refresh: () => { libAt = 0; } };
 }
 
 module.exports = { createGames, steam, reg };

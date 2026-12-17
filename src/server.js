@@ -293,6 +293,14 @@ async function handleHttp(req, res) {
         send(res, 200, { ok: true }); tray?.stop(); return setTimeout(() => process.exit(75), 300);
       }
       if (p === '/api/local/new-pin' && req.method === 'POST') { pin = newPin(); printPairing(); return send(res, 200, { pin }); }
+      if (p === '/api/local/stores') { // game store accounts (Steam key, Epic sign-in): this PC only, like all /api/local
+        if (req.method !== 'POST') return send(res, 200, hubMgr.stores.status());
+        const b = await readBody(req); const st = b.store === 'steam' || b.store === 'epic' ? b.store : null;
+        if (!st) return send(res, 400, { error: 'Unknown store' });
+        if (b.login) { await openTarget(st === 'epic' ? hubMgr.stores.loginUrl : 'https://steamcommunity.com/dev/apikey'); return send(res, 200, { ok: true }); }
+        if (b.disconnect) { hubMgr.stores.disconnect(st); return send(res, 200, { ok: true }); }
+        try { return send(res, 200, await hubMgr.stores.connect(st, b.value)); } catch (e) { return send(res, 200, { error: e.message }); }
+      }
       if (p === '/api/local/revoke' && req.method === 'POST') {
         const { id } = await readBody(req);
         store.removeClient(id);

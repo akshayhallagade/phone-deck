@@ -2984,12 +2984,13 @@ function zGames(stage, ctx) {
     if (tab === 'recent') list = list.filter((g) => g.last).sort((a, b) => b.last - a.last).slice(0, 12);
     else if (tab === 'favourites') list = list.filter((g) => favs.includes(g.id));
     else list = list.sort((a, b) => (favs.includes(b.id) - favs.includes(a.id)) || a.name.localeCompare(b.name));
-    if (tab === 'library') { // owned on Steam, not installed: tap to install (Steam asks on the pc first)
+    if (tab === 'library') { // owned on Steam / Epic, not installed: tap to install (the store asks on the pc first)
       const own = (Z.games.library || []).filter((g) => !ql || g.name.toLowerCase().includes(ql));
-      grid.append(div('dim small gx-none', `${own.length} more in your steam library · not installed · tap one to install it`));
+      const stores = [...new Set(own.map((g) => g.src))].join(' + ') || 'store';
+      grid.append(div('dim small gx-none', `${own.length} more in your ${stores} library · not installed · tap one to install it`));
       for (const g of own) {
-        const t = el('button', 'gcard own'); t.append(gameCover(g), span('gc-n', g.name), span('gc-s', 'install'));
-        t.onclick = () => { vibrate(8); dockerConfirm(`install ${g.name}?`, g.name, 'steam opens its install window on the pc. nothing downloads until you confirm there.', 'open steam', () => dispCall({ op: 'gameinstall', id: g.id }, () => toast('steam is opening the install window')), 'download'); };
+        const t = el('button', 'gcard own'); t.append(gameCover(g), span('gc-n', g.name), span('gc-s', 'install · ' + g.src));
+        t.onclick = () => { vibrate(8); dockerConfirm(`install ${g.name}?`, g.name, `${g.src} opens its install window on the pc. nothing downloads until you confirm there.`, 'open ' + g.src, () => dispCall({ op: 'gameinstall', id: g.id }, () => toast(`${g.src} is opening the install window`)), 'download'); };
         grid.append(t);
       }
       return;

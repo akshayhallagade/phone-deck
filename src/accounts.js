@@ -1,0 +1,109 @@
+// Store accounts for the games library: Steam (official Web API key) and Epic (sign in once, like Heroic/Legendary do).
+// Kept in %APPDATA%\PhoneDeck\accounts.json. Keys and tokens never leave this PC and never reach the phone or the log.
+// ponytail: plain file in the user's own profile folder (like clients.json); Windows DPAPI encryption if this ever matters more
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+// Epic's own launcher client (public; the same one Legendary and Heroic use). Unofficial: Epic may change it.
+const EPIC_ID = '34a02cf8f4414e29b15921876da36f9a';
+const EPIC_SECRET = 'daafbccc737745039dffe53d94fc76cf';
+const EPIC_LOGIN = 'https://www.epicgames.com/id/login?redirectUrl=' + encodeURIComponent(`https://www.epicgames.com/id/api/redirect?clientId=${EPIC_ID}&responseType=code`);
+const EPIC_TOKEN = 'https://account-public-service-prod03.ol.epicgames.com/account/api/oauth/token';
+
+const get = async (url, opt = {}) => {
+  const r = await fetch(url, { ...opt, signal: AbortSignal.timeout(15000) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) { const e = new Error(j?.errorMessage || `HTTP ${r.status}`); e.status = r.status; throw e; }
+  return j;
+};
+
+function createAccounts({ dataDir, steamRoot }) {
+  const file = path.join(dataDir, 'accounts.json');
+  let A = (() => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch { return {}; } })();
+  const save = () => fs.writeFileSync(file, JSON.stringify(A));
+  const cache = { steam: null, steamAt: 0, epic: null, epicAt: 0 };
+
+  /** The Steam account signed in on this PC (the most recent one), as a SteamID64. */
+  function steamId() {
+    try {
+      const v = fs.readFileSync(path.join(steamRoot() || 'C:\\Program Files (x86)\\Steam', 'config', 'loginusers.vdf'), 'utf8');
+      const users = [...v.matchAll(/"(7656\d{13})"\s*\{([^}]*)\}/g)];
+      return (users.find((u) => /"MostRecent"\s*"1"/i.test(u[2])) || users[0])?.[1] || null;
+    } catch { return null; }
+  }
+  async function steamOwnedRaw(key, id) {
+    const j = await get(`https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key=${encodeURIComponent(key)}&steamid=${id}&include_appinfo=1&include_played_free_games=1&format=json`)
+      .catch((e) => { throw new Error(e.status === 401 || e.status === 403 ? 'Steam refused that key' : 'Could not reach Steam'); });
+    if (!j?.response?.games) throw new Error('Steam sent no games. In Steam › Profile › Privacy, set "Game details" to Public.');
+    return j.response.games.map((g) => ({ id: String(g.appid), name: g.name }));
+  }
+
+  async function epicToken() {
+    const e = A.epic; if (!e) return null;
+    if (e.access && e.exp > Date.now() + 60000) return e.access;
+    const t = await epicGrant(`grant_type=refresh_token&refresh_token=${encodeURIComponent(e.refresh)}&token_type=eg1`)
+      .catch((err) => { if (err.status === 400) { delete A.epic; save(); } throw new Error('Epic sign-in expired. Connect Epic again.'); });
+    return t.access_token;
+  }
+  async function epicGrant(body) {
+    const t = await get(EPIC_TOKEN, { method: 'POST', body, headers: { Authorization: 'basic ' + Buffer.from(`${EPIC_ID}:${EPIC_SECRET}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' } });
+    A.epic = { access: t.access_token, exp: Date.parse(t.expires_at), refresh: t.refresh_token, name: t.displayName, account: t.account_id, items: A.epic?.items || {} };
+    save(); return t;
+  }
+  /** Every game you own on Epic: the library, then each item's title and cover from Epic's catalog (kept, asked once). */
+  async function epicOwnedRaw() {
+    const tok = await epicToken(); if (!tok) return [];
+    const auth = { headers: { Authorization: 'bearer ' + tok } };
+    const recs = []; let cursor = '';
+    do {
+      const j = await get('https://library-service.live.use1a.on.epicgames.com/library/api/public/items?includeMetadata=true' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), auth);
+      recs.push(...(j.records || [])); cursor = j.responseMetadata?.nextCursor || '';
+    } while (cursor && recs.length < 5000);
+    const items = A.epic.items;
+    for (const r of recs.filter((x) => x.appName && x.namespace !== 'ue' && x.sandboxType !== 'PRIVATE' && !(x.catalogItemId in items))) {
+      try {
+        const j = await get(`https://catalog-public-service-prod06.ol.epicgames.com/catalog/api/shared/namespace/${r.namespace}/bulk/items?id=${r.catalogItemId}&includeDLCDetails=true&includeMainGameDetails=true&country=US&locale=en-US`, auth);
+        const it = j[r.catalogItemId];
+        const img = (t) => it?.keyImages?.find((k) => k.type === t)?.url;
+        items[r.catalogItemId] = it && !it.mainGameItem && it.categories?.some((c) => c.path === 'games')
+          ? { n: it.title, cover: img('DieselGameBoxTall') || img('OfferImageTall'), hero: img('DieselGameBox') || img('OfferImageWide') } : { skip: 1 };
+      } catch { break; } // offline or limited: the rest next time
+    }
+    save();
+    return recs.filter((r) => items[r.catalogItemId]?.n).map((r) => ({ app: r.appName, ns: r.namespace, cat: r.catalogItemId, ...items[r.catalogItemId] }));
+  }
+
+  return {
+    epicLoginUrl: EPIC_LOGIN,
+    status: () => ({
+      steam: { connected: !!A.steam, account: !!steamId(), count: cache.steam?.length },
+      epic: { connected: !!A.epic, name: A.epic?.name, count: cache.epic?.length },
+    }),
+    /** Check, then keep. Throws a plain message the settings page shows. */
+    async connect(store, val) {
+      if (store === 'steam') {
+        const key = String(val || '').trim(); if (!/^[0-9A-F]{32}$/i.test(key)) throw new Error('A Steam key is 32 letters and numbers');
+        const id = steamId(); if (!id) throw new Error('Sign in to Steam on this PC first');
+        cache.steam = await steamOwnedRaw(key, id); cache.steamAt = Date.now();
+        A.steam = { key }; save(); return { count: cache.steam.length };
+      }
+      if (store === 'epic') {
+        const code = (String(val || '').match(/[0-9a-f]{32}/i) || [])[0]; if (!code) throw new Error('Paste the authorizationCode Epic showed');
+        await epicGrant(`grant_type=authorization_code&code=${code}&token_type=eg1`).catch(() => { throw new Error('Epic refused that code. Codes work once and expire in a few minutes: get a new one.'); });
+        cache.epic = await epicOwnedRaw(); cache.epicAt = Date.now(); return { count: cache.epic.length, name: A.epic?.name };
+      }
+      throw new Error('Unknown store');
+    },
+    disconnect(store) { delete A[store]; cache[store] = null; save(); },
+    /** Owned games by store, refreshed every 30 min; null when that store isn't connected (Steam then falls back to its cache). */
+    async owned(store) {
+      if (!A[store]) return null;
+      if (cache[store] && Date.now() - cache[store + 'At'] < 30 * 60000) return cache[store];
+      try { cache[store] = store === 'steam' ? await steamOwnedRaw(A.steam.key, steamId()) : await epicOwnedRaw(); } catch { /* keep the last list */ }
+      cache[store + 'At'] = Date.now(); return cache[store];
+    },
+  };
+}
+
+module.exports = { createAccounts };

@@ -80,6 +80,8 @@
     button.ghost { background: none; border-color: transparent; color: var(--dim); padding: 5px 10px; } button.ghost:hover { color: var(--text); background: #ffffff0a; }
     button.primary { background: var(--blue); border-color: var(--blue); color: #fff; } button.primary:hover { filter: brightness(1.1); }
     .switch { position: relative; width: 44px; height: 24px; flex: none; }
+    .sinp { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line2); color: var(--text); border-radius: 9px; padding: 7px 10px; font: inherit; user-select: text; }
+    .sform { display: flex; gap: 8px; padding: 0 0 12px 52px; } .sform[hidden] { display: none; }
     .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
     .switch span { position: absolute; inset: 0; background: #263045; border: 1px solid #33405a; border-radius: 12px; transition: .18s; cursor: pointer; }
     .switch span::after { content: ''; position: absolute; left: 4px; top: 4px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); transition: .18s; }
@@ -123,6 +125,7 @@
   <a href="#problems" id="navProb" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg><span>Problems</span><em class="badge" id="probN"></em></a>
   <a href="#connection"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1"/></svg><span>Connection</span></a>
   <a href="#pages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Pages</span></a>
+  <a href="#stores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.5" r=".6"/></svg><span>Game stores</span></a>
   <a href="#phones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><span>Phones</span></a>
   <a href="#log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Log</span></a>
   <div class="sp"></div>
@@ -196,6 +199,12 @@
     </div>
   </section>
 
+  <section id="stores">
+    <h2>Game stores</h2>
+    <div class="card" id="storeList"></div>
+    <p class="note" style="padding:10px 4px 0">Shows the games you own but haven't installed in the phone's games page › library. The key and the sign-in stay on this PC; nothing is shared with the phone.</p>
+  </section>
+
   <section id="phones">
     <h2>Paired phones</h2>
     <div class="card" id="phoneList"></div>
@@ -230,7 +239,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   let S = null; let pagesKey = null;
   const ago = (s) => s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : s < 86400 ? (s / 3600).toFixed(1) + ' h' : (s / 86400).toFixed(1) + ' d';
-  const toast = (t = 'Saved') => { $('toastT').textContent = t; $('toast').classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('show'), 1600); };
+  const toast = (t = 'Saved') => { $('toastT').textContent = t; $('toast').classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.remove('show'), Math.max(1600, t.length * 70)); };
   // our own confirm box (looks like the app, not like a browser)
   const ask = (title, text, yes = 'OK', danger = false) => new Promise((res) => {
     $('dlgT').textContent = title; $('dlgP').textContent = text; $('dlgYes').textContent = yes;
@@ -294,6 +303,45 @@
       $('phoneList').append(r);
     }
   }
+  // game stores: Steam (official key) and Epic (sign in on Epic's page, paste the code it shows)
+  const STORES = {
+    steam: { name: 'Steam', ic: '#1b2838;color:#66c0f4', getBtn: 'Get my key', ph: 'Paste your Steam Web API key',
+      how: 'Click "Get my key", sign in to Steam, type any name (like localhost) as the domain, then copy the key here.' },
+    epic: { name: 'Epic Games', ic: '#ffffff14;color:#fff', getBtn: 'Sign in to Epic', ph: 'Paste the authorizationCode Epic shows',
+      how: 'Click "Sign in to Epic" and sign in. The page then shows a short text: copy the authorizationCode (32 letters and numbers) here. Unofficial way, the same free tools like Heroic use.' },
+  };
+  async function loadStores() {
+    const st = await (await fetch('/api/local/stores')).json().catch(() => null); if (!st) return;
+    const box = $('storeList'); box.innerHTML = '';
+    for (const k of Object.keys(STORES)) {
+      const d = STORES[k], s = st[k] || {};
+      const r = document.createElement('div'); r.className = 'item';
+      r.innerHTML = '<div class="ic" style="background:' + d.ic + '">' + svg('<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/>') + '</div>'
+        + '<div class="t"><b>' + d.name + '</b><span>' + (s.connected ? 'Connected' + (s.name ? ' as ' + esc(s.name) : '') + (s.count != null ? ' · ' + s.count + ' games' : '') : esc(d.how)) + '</span></div>'
+        + (s.connected ? '<span class="pill p-green"><i></i>On</span><button class="danger">Disconnect</button>' : '<button>' + d.getBtn + '</button>');
+      const f = document.createElement('div'); f.className = 'sform'; f.hidden = !!s.connected;
+      f.innerHTML = '<input class="sinp" type="password" autocomplete="off" spellcheck="false" placeholder="' + d.ph + '"><button>Connect</button>';
+      r.querySelector('button').onclick = async () => {
+        if (s.connected) {
+          if (!await ask('Disconnect ' + d.name + '?', 'Its games leave the library tab. You can connect again any time.', 'Disconnect', true)) return;
+          await fetch('/api/local/stores', { method: 'POST', body: JSON.stringify({ store: k, disconnect: true }) }); toast('Disconnected'); return loadStores();
+        }
+        await fetch('/api/local/stores', { method: 'POST', body: JSON.stringify({ store: k, login: true }) }); toast('Opened in your browser'); f.querySelector('input').focus();
+      };
+      const go = f.querySelector('button'); const inp = f.querySelector('input');
+      go.onclick = async () => {
+        if (!inp.value.trim()) return inp.focus();
+        go.disabled = true; go.textContent = 'Checking…';
+        const res = await (await fetch('/api/local/stores', { method: 'POST', body: JSON.stringify({ store: k, value: inp.value }) })).json().catch(() => ({ error: 'Phone Deck did not answer' }));
+        go.disabled = false; go.textContent = 'Connect';
+        if (res.error) return toast(res.error);
+        inp.value = ''; toast(d.name + ' connected · ' + res.count + ' games'); loadStores();
+      };
+      inp.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
+      box.append(r, f);
+    }
+  }
+  loadStores();
   async function loadApk() {
     const v = await (await fetch('/api/app-version')).json().catch(() => ({}));
     $('apk').textContent = v.name ? 'v' + v.name : '–';

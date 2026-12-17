@@ -117,7 +117,8 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
   const docker = createDocker({ runInTerminal: require('./platform').runInTerminal }); // containers, images (src/docker.js)
   // the Start menu's own "Games" folder (apps.json layout) and the app list, so the games page matches what you pinned
   const startGames = async () => { if (!appsCache) { appsCache = await hub.call('apps'); appsAt = Date.now(); } const g = (appsData().layout || []).find((x) => x.type === 'group' && /^games?$/i.test(x.name || '')); return { ids: g?.apps || [], apps: appsCache }; };
-  const games = require('./games').createGames({ hub, input, parseShortcut, openTarget, dataDir: store.dataDir, startGames, micState: () => focus.micState(), launchApp: (id) => hub.call('launch', Buffer.from(id).toString('base64')) }); // the games page (src/games.js)
+  const accounts = require('./accounts').createAccounts({ dataDir: store.dataDir, steamRoot: () => games.steamRoot() });
+  const games = require('./games').createGames({ accounts, hub, input, parseShortcut, openTarget, dataDir: store.dataDir, startGames, micState: () => focus.micState(), launchApp: (id) => hub.call('launch', Buffer.from(id).toString('base64')) }); // the games page (src/games.js)
   // mic/camera, screen share, installs and builds, downloads (src/watch.js)
   const watch = require('./watch').createWatch({ hub, input, parseShortcut, liveUse: require('./focus').liveUse, broadcast, games, phones: () => [...wss.clients].filter((w) => w.authed).length });
   const watchers = (topic) => [...wss.clients].filter((ws) => ws.authed && ws.topics && ws.topics.has(topic));
@@ -934,7 +935,11 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
 
   function stop() { focus.stop(); power.stop(); quick.stop(); for (const k of Object.keys(timers)) { clearInterval(timers[k]); delete timers[k]; } hub.stop(); media.stop(); if (obs) obs.close(); }
 
-  return { handle, updateTimers, stop, call: (...a) => hub.call(...a), watchUpdate: () => watch.update(), gameCover: (id, k, kind) => games.cover(id, k, kind) };
+  return { handle, updateTimers, stop, call: (...a) => hub.call(...a), watchUpdate: () => watch.update(), gameCover: (id, k, kind) => games.cover(id, k, kind),
+    // settings › Game stores (PC only): the key / sign-in code stay on this PC
+    stores: { status: () => accounts.status(), loginUrl: accounts.epicLoginUrl,
+      connect: async (s, v) => { const r = await accounts.connect(s, v); games.refresh(); return r; },
+      disconnect: (s) => { accounts.disconnect(s); games.refresh(); } } };
 }
 
 module.exports = { mergeStart, createHub, desktops };
