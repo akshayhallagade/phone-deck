@@ -341,7 +341,17 @@ function connect() {
     state.latency = null;
     state.retry++;
     updateStatus();
-    if (ev.code === 4001) { toast('this phone is no longer paired', true); return unpair(); }
+    if (ev.code === 4001) {
+      // this address may hold an old login (Wi-Fi vs Tailscale address): try the one the app keeps for this PC before giving up
+      if (native?.sharedToken && !state.triedShared) {
+        state.triedShared = true;
+        return hello(location.host, 4000).then((j) => native.sharedToken(j.host)).catch(() => '').then((t) => {
+          if (t && t !== state.token) { state.token = t; LS.set('token', t); return connect(); }
+          toast('this phone is no longer paired', true); unpair();
+        });
+      }
+      toast('this phone is no longer paired', true); return unpair();
+    }
     const delay = Math.min(1000 * 2 ** Math.min(state.retry, 4), 10000);
     setTimeout(() => { if (state.token && document.visibilityState === 'visible') connect(); }, delay);
   };
@@ -369,7 +379,7 @@ function send(msg, quiet) {
 
 function onMessage(m) {
   switch (m.t) {
-    case 'init':
+    case 'init': state.triedShared = false;
       state.connected = true;
       state.retry = 0;
       setTimeout(() => window.phoneDeckShared?.(), 300);

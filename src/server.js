@@ -521,7 +521,7 @@ wss.on('connection', (ws, req) => {
     try { msg = JSON.parse(raw); } catch { return; }
 
     if (!ws.authed) {
-      if (msg.t !== 'auth') return ws.close(4001, 'Not paired');
+      if (msg.t !== 'auth') return ws.close(4002, 'Log in first'); // not 4001: that one makes the phone forget its login
       const client = store.findClientByToken(msg.token);
       if (!client) return ws.close(4001, 'Not paired');
       clearTimeout(authTimer);
