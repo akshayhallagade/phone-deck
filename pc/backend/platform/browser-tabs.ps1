@@ -4,6 +4,7 @@
 #   browser-tabs.ps1 close  chrome <w> <i> -> clicks that tab's close (x) button
 param([string]$op = 'list', [string]$exe = 'chrome', [long]$hwnd = 0, [int]$idx = -1)
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8  # tab titles with · or emoji arrive intact (not as ?)
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type -Name W -Namespace PdTabs -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);'
 $AE = [Windows.Automation.AutomationElement]

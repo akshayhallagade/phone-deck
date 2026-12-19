@@ -683,6 +683,7 @@ button.wrow:active { border-color: var(--green); }
 .wtc-body { position: relative; height: 92px; display: flex; align-items: center; justify-content: center;
   background: linear-gradient(135deg, hsl(var(--h) 45% 22%), hsl(calc(var(--h) + 40) 40% 14%)); }
 .wtc-l { font-size: 38px; font-weight: 800; color: hsl(var(--h) 70% 75%); opacity: .9; }
+.wtc-ic { width: 46px; height: 46px; padding: 7px; border-radius: 12px; background: #E6EAE7; object-fit: contain; box-shadow: 0 4px 14px #0006; }
 .wtc-on { position: absolute; bottom: 6px; right: 8px; font-size: 10px; color: var(--green); background: rgba(0,0,0,.45); padding: 2px 6px; border-radius: 4px; }
 .wtcard { touch-action: pan-y; user-select: none; will-change: transform; }
 .wtcard.opening { transform: scale(1.06); border-color: var(--green); transition: transform .16s ease-out; }

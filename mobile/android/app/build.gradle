@@ -10,15 +10,33 @@ android {
         applicationId 'com.phonedeck.app'
         minSdk 24
         targetSdk 35
-        versionCode 23
-        versionName '0.5.18'
+        versionCode 24
+        versionName '0.5.19'
+    }
+
+    // The release key lives outside the project (never in Git): %USERPROFILE%\.phonedeck\signing.properties
+    // (storeFile, storePassword, keyAlias, keyPassword), or the file PHONEDECK_SIGNING points to.
+    // Every published app must be signed with it, or phones can't update. Without it (someone else building
+    // from GitHub) the APK is signed with Android's test key: it installs, but can't update a published copy.
+    def signingFile = file(System.getenv('PHONEDECK_SIGNING') ?: "${System.getProperty('user.home')}/.phonedeck/signing.properties")
+    def signing = new Properties()
+    if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+    signingConfigs {
+        release {
+            if (signing['storeFile']) {
+                storeFile file(signing['storeFile'])
+                storePassword signing['storePassword']
+                keyAlias signing['keyAlias']
+                keyPassword signing['keyPassword']
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            // Signed with the debug key so the APK installs without extra setup.
-            signingConfig signingConfigs.debug
+            signingConfig signing['storeFile'] ? signingConfigs.release : signingConfigs.debug
         }
     }
 

@@ -1,6 +1,6 @@
 // Caches the app shell so the deck opens instantly. Commands always need the PC.
-const CACHE = 'phone-deck-v6';
-const SHELL = ['/', '/index.html', '/app.js', '/zones.js', '/style.css', '/zones.css', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons.js', '/fonts/jetbrains-mono-latin-400-normal.woff2', '/fonts/jetbrains-mono-latin-500-normal.woff2', '/fonts/jetbrains-mono-latin-700-normal.woff2'];
+const CACHE = 'phone-deck-v7'; // v7: icons moved to ?v=2 (browsers kept showing the old coloured icon)
+const SHELL = ['/', '/index.html', '/app.js', '/zones.js', '/style.css', '/zones.css', '/manifest.webmanifest', '/icons/icon.svg?v=2', '/icons/icon-192.png?v=2', '/icons.js', '/fonts/jetbrains-mono-latin-400-normal.woff2', '/fonts/jetbrains-mono-latin-500-normal.woff2', '/fonts/jetbrains-mono-latin-700-normal.woff2'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -482,7 +482,7 @@ function zWeb(stage, ctx) {
   const dls = Array.isArray(D.dl) ? D.dl : [];
   const active = dls.filter((d) => d.state === 0).length;
   const segs = div('wseg');
-  for (const [id, label] of [['tabs', `tabs${B?.on && D.tabs ? ' · ' + D.tabs.length : ''}`], ['bm', 'bookmarks'], ['dl', active ? `downloads · ${active} ⬇` : 'downloads'], ['sites', 'sites']]) {
+  for (const [id, label] of [['tabs', `tabs${B?.on && Array.isArray(D.tabs) ? ' · ' + D.tabs.length : ''}`], ['bm', 'bookmarks'], ['dl', active ? `downloads · ${active} ⬇` : 'downloads'], ['sites', 'sites']]) {
     const s = el('button', 'wsegb' + (W.seg === id ? ' on' : '') + (id === 'dl' && active ? ' busy' : ''), label);
     s.onclick = () => { vibrate(6); W.seg = id; LS.set('webSeg', id); Z.webScroll = 0; Z.tabRects = null; renderZone(); webSoon(); };
     segs.append(s);
@@ -525,7 +525,8 @@ function zWeb(stage, ctx) {
           bar.append(x);
           let h = 0; for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) % 360; // same tab, same colour
           const body = div('wtc-body'); body.style.setProperty('--h', h);
-          body.append(span('wtc-l', (title.replace(/^\(\d+\)\s*/, '').match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase()));
+          if (t.icon) { const im = el('img', 'wtc-ic'); im.src = t.icon; im.alt = ''; body.append(im); } // the site's own icon (from the browser)
+          else body.append(span('wtc-l', (title.replace(/^\(\d+\)\s*/, '').match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase()));
           if (t.on) body.append(span('wtc-on', 'showing'));
           c.append(bar, body);
           // swipe sideways to close; a short swipe springs back
@@ -996,10 +997,15 @@ function zFiles(stage, ctx) {
   ctx.append(info, div('dim small', 'tap a folder to open it · tap a file to open it on the pc'));
 }
 
+/** A browser's sites: shown now, and kept on the phone so the next start shows them at once (then refreshed). */
+function sitesKeep(id, l) {
+  (Z.webSitesBy || (Z.webSitesBy = {}))[id] = l; Z.webSites = l;
+  try { LS.set('webSites:' + id, l); } catch { /* phone storage full: just not kept */ }
+}
 /** Right panel: your favourite sites (tap to open, hold to remove). */
 function webSitesPanel(ctx, B, P) {
   const add = el('button', 'nlink', '+ add');
-  add.onclick = () => appSheet('add a site', (sh, close) => { const row = nameInput('', (v) => { close(); dispCall({ op: 'webadd', url: v, b: B?.id, p: P }, (l) => { Z.webSites = (Z.webSitesBy || {})[B?.id] = l; renderZone(); toast('added'); }); }); row.querySelector('input').placeholder = 'github.com'; row.querySelector('button').textContent = 'add'; sh.append(row); });
+  add.onclick = () => appSheet('add a site', (sh, close) => { const row = nameInput('', (v) => { close(); dispCall({ op: 'webadd', url: v, b: B?.id, p: P }, (l) => { sitesKeep(B?.id, l); renderZone(); toast('added'); }); }); row.querySelector('input').placeholder = 'github.com'; row.querySelector('button').textContent = 'add'; sh.append(row); });
   ctx.append(head(`sites${B ? ' · open in ' + B.name : ''}`, add));
   const grid = div('wsites wsites-big');
   if (!Z.webSites) for (let i = 0; i < 6; i++) grid.append(div('wsite skel-site skel'));
@@ -1011,7 +1017,7 @@ function webSitesPanel(ctx, B, P) {
     holdTap(b, () => { vibrate(8); dispCall({ op: 'webopen', url: x.url, b: B?.id, p: P }, () => toast('opened ' + x.name)); },
       () => appSheet(x.name, (sh, close) => {
         sh.append(div('dim small', x.url));
-        const del = el('button', 'wclose', 'remove from sites'); del.onclick = () => { close(); dispCall({ op: 'webdel', url: x.url, b: B?.id, p: P }, (l) => { Z.webSites = (Z.webSitesBy || {})[B?.id] = l; renderZone(); }); };
+        const del = el('button', 'wclose', 'remove from sites'); del.onclick = () => { close(); dispCall({ op: 'webdel', url: x.url, b: B?.id, p: P }, (l) => { sitesKeep(B?.id, l); renderZone(); }); };
         sh.append(del);
       }));
     grid.append(b);
@@ -1036,18 +1042,26 @@ function webRefresh() {
     cb.onErr = (msg) => { busy[k] = false; if (['tabs', 'bm', 'dl'].includes(k)) done({ error: msg }); }; // background looks fail quietly
     dispCall(op, cb);
   };
-  every('brw', 5000, { op: 'webbrowsers' }, (d) => { const c = !same(d, Z.webBrowsers); Z.webBrowsers = d; webDraw(c); });
+  // last time's browser list: the page draws at once instead of waiting for the PC (replaced when the PC answers)
+  if (!Z.webBrowsers) Z.webBrowsers = LS.get('webBrowsers', null);
+  every('brw', 5000, { op: 'webbrowsers' }, (d) => {
+    const c = !same(d, Z.webBrowsers); Z.webBrowsers = d;
+    if (c) try { LS.set('webBrowsers', d); } catch { /* storage full: not kept */ }
+    webDraw(c);
+  });
   every('tab', 3000, { op: 'webtab' }, (d) => { const c = !same(d, Z.webTab); Z.webTab = d; webDraw(c); });
   const list = Z.webBrowsers; if (!list) return;
   const B = list.find((b) => b.id === LS.get('webB', '')) || list.find((b) => b.on) || list[0]; if (!B) return;
   const P = LS.get('webP:' + B.id, '') || B.profiles[0]?.dir;
-  const SS = Z.webSitesBy || (Z.webSitesBy = {}); Z.webSites = SS[B.id]; // each browser has its own sites
-  if (!SS[B.id]) every('sites:' + B.id, 60000, { op: 'websites', b: B.id, p: P }, (d) => { SS[B.id] = d; Z.webSites = d; webDraw(true); });
+  // each browser has its own sites: last time's list shows at once, then one fresh look per app start
+  const SS = Z.webSitesBy || (Z.webSitesBy = {}); if (!SS[B.id]) SS[B.id] = LS.get('webSites:' + B.id, null); Z.webSites = SS[B.id];
+  const fresh = Z.webSitesFresh || (Z.webSitesFresh = {});
+  if (!fresh[B.id]) every('sites:' + B.id, 60000, { op: 'websites', b: B.id, p: P }, (d) => { fresh[B.id] = true; const c = !same(d, SS[B.id]); sitesKeep(B.id, d); webDraw(c); });
   const D = Z.webData || (Z.webData = {}); const sel = B.id + '|' + P;
   const put = (k) => (d) => { if (sel !== (Z.webSel || sel)) return; const c = !same(d, D[k]); D[k] = d; webDraw(c); };
   if (Z.webSel !== sel) { Z.webSel = sel; for (const k of Object.keys(D)) delete D[k]; }
   const seg = Z.web?.seg || 'tabs';
-  if (B.on && seg === 'tabs') every('tabs', 4000, { op: 'webtabs', b: B.id }, put('tabs'));
+  if (B.on && seg === 'tabs') every('tabs', 4000, { op: 'webtabs', b: B.id, p: P }, put('tabs'));
   if (B.on && seg === 'bm') every('bm', 60000, { op: 'webbm', b: B.id, p: P }, put('bm'));
   every('dl', seg === 'dl' ? 2000 : 6000, { op: 'webdl', b: B.id, p: P }, (d) => {
     // download speed from the change since the last look (smoothed)

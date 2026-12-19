@@ -323,6 +323,62 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
       return null;
     } catch { return null; }
   }
+  /** Read one of the browser's own database files. It keeps them locked, so this reads a copy (plus its recent changes). */
+  function readCopy(file, name, fn) {
+    const { DatabaseSync } = require('node:sqlite'); const tmp = path.join(require('os').tmpdir(), `pd-${name}.db`);
+    fs.copyFileSync(file, tmp); try { fs.copyFileSync(file + '-wal', tmp + '-wal'); } catch { try { fs.unlinkSync(tmp + '-wal'); } catch {} }
+    const db = new DatabaseSync(tmp, { readOnly: true });
+    try { return fn(db); } finally { db.close(); }
+  }
+  /** Profiles to look in: the chosen one first, then the browser's others (a site may only be used in one). */
+  const profOrder = (b, p) => [...new Set([path.basename(String(p || 'Default')), ...profiles(b).map((x) => x.dir)])];
+  /**
+   * The icons the browser itself shows (its "Favicons" file), as Map(address -> data: URL). A site's address
+   * matches any of its pages; a page's address matches itself first. Local and signed-in sites work too, and
+   * nothing goes over the internet.
+   */
+  function browserFavicons(b, p, urls) {
+    const out = new Map(); const left = new Set(urls.filter(Boolean));
+    for (const dir of profOrder(b, p)) {
+      const f = path.join(b.dir, dir, 'Favicons'); if (!left.size) break; if (!fs.existsSync(f)) continue;
+      try {
+        readCopy(f, `fav-${b.id}`, (db) => {
+          // the sharpest picture up to 64 px (bigger ones are just bigger files)
+          const q = db.prepare('SELECT b.image_data d FROM icon_mapping m JOIN favicon_bitmaps b ON b.icon_id = m.icon_id WHERE m.page_url = ? OR m.page_url LIKE ? ORDER BY m.page_url = ? DESC, b.width > 64, b.width DESC LIMIT 1');
+          for (const u of [...left]) {
+            let origin; try { origin = new URL(u).origin; } catch { left.delete(u); continue; }
+            const r = q.get(u, origin + '/%', u);
+            if (r?.d?.length) { out.set(u, 'data:image/png;base64,' + Buffer.from(r.d).toString('base64')); left.delete(u); }
+          }
+        });
+      } catch { /* that profile's file is busy or missing: try the next */ }
+    }
+    return out;
+  }
+  /** Open tabs come with their title only: the browser history gives each title's address, then its icon. Kept per title. */
+  const tabIcon = new Map(); let tabIconAt = 0;
+  const tabKey = (b, title) => b.id + '|' + String(title).replace(/^\(\d+\)\s*/, ''); // "(92) WhatsApp" = "(93) WhatsApp"
+  function tabIcons(b, p, list) {
+    if (!Array.isArray(list)) return list;
+    const need = [...new Set(list.filter((t) => t.t && !tabIcon.has(tabKey(b, t.t))).map((t) => t.t))];
+    if (need.length && Date.now() - tabIconAt > 15000) { // a new tab: look once (copying the history file costs a moment)
+      tabIconAt = Date.now(); const urls = new Map();
+      for (const dir of profOrder(b, p)) {
+        const f = path.join(b.dir, dir, 'History'); if (!fs.existsSync(f) || urls.size === need.length) continue;
+        try {
+          readCopy(f, `tabs-${b.id}`, (db) => {
+            const q = db.prepare("SELECT url FROM urls WHERE title = ? OR title = ? OR title LIKE '(%) ' || ? ORDER BY last_visit_time DESC LIMIT 1");
+            for (const t of need) { if (urls.has(t)) continue; const s = t.replace(/^\(\d+\)\s*/, ''); const r = q.get(t, s, s); if (r) urls.set(t, r.url); }
+          });
+        } catch { /* busy: next profile */ }
+      }
+      const icons = browserFavicons(b, p, [...new Set(urls.values())]);
+      if (tabIcon.size > 500) tabIcon.clear();
+      for (const t of need) tabIcon.set(tabKey(b, t), icons.get(urls.get(t)) || '');
+    }
+    for (const t of list) { const ic = tabIcon.get(tabKey(b, t.t)); if (ic) t.icon = ic; }
+    return list;
+  }
   function cleanUrl(s) {
     s = String(s || '').trim(); if (!s) throw new Error('Type an address');
     if (/^https?:\/\//i.test(s)) return new URL(s).href;
@@ -402,7 +458,7 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
   function browserIcons() {
     if (!brwIcons && !brwIconsBusy) {
       brwIconsBusy = true;
-      (appsCache ? Promise.resolve(appsCache) : hub.call('apps').then((l) => { appsCache = l; appsAt = Date.now(); return l; }))
+      (appsCache ? Promise.resolve(appsCache) : bg.call('apps').then((l) => { appsCache = l; appsAt = Date.now(); return l; }))
         .then((l) => { brwIcons = Object.fromEntries(Object.entries(BRW_APP).map(([id, n]) => [id, (l.find((a) => a.name === n) || {}).icon || ''])); })
         .catch(() => {}).finally(() => { brwIconsBusy = false; });
     }
@@ -416,7 +472,10 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
         return BRW.filter((b) => fs.existsSync(b.dir)).map((b) => ({ id: b.id, name: b.name, on: [].concat(open || []).includes(b.id), profiles: profiles(b), icon: browserIcons()[b.id] || '' }));
       }
       case 'weblaunch': await openTarget(brw(m.b).id, profArg(m.p)); return { ok: true };
-      case 'webtabs': return tabsRun(['list', brw(m.b).id]);
+      case 'webtabs': { // Chrome adds " - Part of group X" to grouped tabs' titles: not part of the page's name
+        const l = await tabsRun(['list', brw(m.b).id]); if (Array.isArray(l)) for (const t of l) t.t = String(t.t || '').replace(/ - Part of group .*$/, '');
+        return tabIcons(brw(m.b), m.p, l);
+      }
       case 'webtabgo': return tabsRun(['select', brw(m.b).id, String(Number(m.w)), String(Number(m.i))]);
       case 'webtabx': return tabsRun(['close', brw(m.b).id, String(Number(m.w)), String(Number(m.i))]);
       case 'webbm': return bookmarks(brw(m.b), m.p);
@@ -450,16 +509,19 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
         if (m.text) { await pause(250); await input.text(String(m.text).slice(0, 200)); }
         return { ok: true };
       }
-      case 'websites': { // first time: fetch the icons of the starting sites
-        const b = brw(m.b).id; const list = sitesRead(b, m.p); const missing = list.filter((x) => !('icon' in x));
+      case 'websites': { // the browser's own icons first (exact, local sites too); the internet only for a site it never showed
+        const B = brw(m.b); const b = B.id; const list = sitesRead(b, m.p);
+        const local = browserFavicons(B, m.p, list.map((x) => x.url));
+        for (const x of list) if (local.has(x.url)) x.icon = local.get(x.url);
+        const missing = list.filter((x) => !('icon' in x));
         if (missing.length) await Promise.all(missing.map(async (x) => { x.icon = await favicon(x.url); }));
         return sitesWrite(b, list);
       }
       case 'webadd': {
         const url = cleanUrl(m.url); if (!url) throw new Error('That is not a web address');
-        const b = brw(m.b).id; const list = sitesRead(b, m.p).filter((x) => x.url !== url);
+        const B = brw(m.b); const b = B.id; const list = sitesRead(b, m.p).filter((x) => x.url !== url);
         const name = String(m.name || '').trim().slice(0, 24) || new URL(url).hostname.replace(/^www\./, '').split('.')[0];
-        list.push({ url, name, icon: await favicon(url) }); return sitesWrite(b, list);
+        list.push({ url, name, icon: browserFavicons(B, m.p, [url]).get(url) || await favicon(url) }); return sitesWrite(b, list);
       }
       case 'webdel': { const b = brw(m.b).id; return sitesWrite(b, sitesRead(b, m.p).filter((x) => x.url !== m.url)); }
     }
