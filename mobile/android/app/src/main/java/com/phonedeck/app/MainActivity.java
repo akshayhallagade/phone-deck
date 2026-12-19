@@ -132,7 +132,7 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "Couldn't download: " + e.getMessage(), Toast.LENGTH_LONG).show();
             }
         });
-        setContentView(web);
+        if (Build.VERSION.SDK_INT < 31 && savedInstanceState == null) showLaunch(); else setContentView(web);
         hideSystemUi();
         applyOrientation(prefs.getString("orientation", "auto"));
 
@@ -146,6 +146,27 @@ public class MainActivity extends Activity {
         } else {
             load(baseUrl);
         }
+    }
+
+    /**
+     * Android 12+ plays the launch animation (res/drawable/splash_launch.xml) as its own splash screen.
+     * Older phones get the same animation here: on top of the page while it loads underneath, then it fades away.
+     */
+    private void showLaunch() {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        android.widget.FrameLayout cover = new android.widget.FrameLayout(this);
+        cover.setBackgroundColor(getColor(R.color.splash_background));
+        cover.setClickable(true); // a tap during the animation doesn't land on the page underneath
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageResource(R.drawable.splash_launch);
+        int size = Math.round(192 * getResources().getDisplayMetrics().density);
+        cover.addView(logo, new android.widget.FrameLayout.LayoutParams(size, size, android.view.Gravity.CENTER));
+        root.addView(web);
+        root.addView(cover);
+        setContentView(root);
+        ((android.graphics.drawable.Animatable) logo.getDrawable()).start();
+        // the drawing takes ~0.8 s; hold it a moment, then fade
+        cover.postDelayed(() -> cover.animate().alpha(0f).setDuration(250).withEndAction(() -> root.removeView(cover)), 1100);
     }
 
     @Override
