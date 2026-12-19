@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 
-const FILE = path.join(process.env.APPDATA || '.', 'PhoneDeck', 'focus.json');
+const FILE = path.join(require('./store').dataDir, 'focus.json'); // PHONEDECK_DATA aware, like every other data file
 const VOL = path.join(__dirname, 'platform', 'volume.ps1');
 const CAP = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\';
 

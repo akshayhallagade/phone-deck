@@ -680,7 +680,7 @@ function Set-Awake([bool]$on) {
   $script:awake = $on
 }
 # More display controls: projection mode, laptop HDR, laptop resolution/refresh, screens off, grayscale, do not disturb.
-# None of these talk to the BenQ itself (no DDC): they are Windows settings, and HDR/resolution only touch the laptop panel.
+# None of these talk to an external screen itself (no DDC): they are Windows settings, and HDR/resolution only touch the laptop panel.
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices; using System.Collections.Generic; using System.Text;
 public static class PdDisp {

@@ -1,147 +1,123 @@
 # Phone Deck
 
-Turn your Android phone into a Stream Deck-style button pad for your Windows PC.
-A small agent runs on the PC and serves a web app over your Wi-Fi. Open it on the
-phone, pair once with a QR code and PIN, and tap buttons to run shortcuts,
-commands, apps and media controls on the PC.
+Turn your Android phone into a remote control for your Windows PC.
+A small agent runs on the PC and serves the phone app over your Wi-Fi (or over Tailscale when you're away).
+Pair the phone once, then control media, browsers, files, screens, games, Docker and more from it.
 
-It comes with three pages of coding buttons:
+## What's on the phone
 
-| Page | Buttons |
+The phone shows full-screen pages (landscape). Open the menu to switch between them.
+
+| Page | What it does |
 |---|---|
-| **Code** (VS Code) | Command Palette, Quick Open, Terminal, Sidebar, Save All, Format, Comment, Search, Go to Definition, Rename, Back/Forward, Run/Debug, Stop, Split, Close Tab, Problems, Git panel, Undo/Redo |
-| **Git & Dev** | git status / pull / push / log / diff / branches / stash (output shown on the phone), open terminal, `npm run dev`, `npm test`, `npm install`, open project in VS Code or Explorer, localhost:3000 / :5173, GitHub, Claude, MDN, `console.log` and TODO snippets |
-| **Media & PC** | Play/pause, prev/next, volume, mute, Spotify, show desktop, task view, screenshot, clipboard history, copy/paste, emoji panel, Explorer, Task Manager, Settings, Alt+Tab, lock PC |
+| **Media** | Everything playing on the PC (Spotify, browser tabs, VLC…): play/pause, seek, art, per-app volume. Spotify library, queue and devices if you connect Spotify. OBS controls. |
+| **Web** | Each browser (Chrome, Edge, Brave, Vivaldi) with its profiles: open tabs (switch / close), bookmarks, downloads, your favourite sites, and the dev servers running on the PC. |
+| **Files** | A file explorer for the PC: browse, search, copy/move, rename, delete (to the Recycle Bin), send files to the phone, upload from the phone. |
+| **Focus** | Who is using the mic/camera, a real mic mute, Teams/Zoom/Meet keys, and a focus timer with Do Not Disturb. |
+| **Games** | Installed games from Steam, Epic, Xbox, GOG, EA, Battle.net, Riot and `X:\Games` folders, what's running, play time today, controller battery, clips and screenshots. |
+| **Display** | Screens, windows (move, snap, close), virtual desktops, saved window layouts, live view of a screen, night light, dark mode, laptop brightness and resolution. |
+| **Quick** | Wi-Fi, Bluetooth, hotspot, and the **power** tab: sleep, restart, shut down, timers, battery health. |
+| **Sys** | CPU, memory, disk, network, GPU, top programs (end one), PC details. |
+| **Docker** | Containers by project, start/stop, logs, a shell on the PC, images and clean-up. |
 
-Every button can be edited, moved or deleted from the phone, and you can add pages.
+The **start** button opens your Start-menu apps and the phone settings.
+Hide pages you don't use in the PC settings window (*Pages on the phone*).
 
----
-
-## Windows setup (about 5 minutes)
-
-### 1. Install Node.js
-Open **PowerShell** and run:
-```powershell
-winget install OpenJS.NodeJS.LTS
-```
-Close and reopen PowerShell afterwards. Check it with `node -v` (needs v20 or newer).
-No winget? Download the LTS installer from https://nodejs.org.
-
-### 2. Get Phone Deck onto your PC
-Put the `phone-deck` folder somewhere permanent, for example `C:\Users\<you>\phone-deck`.
-
-### 3. Start it
-Double-click **`start.bat`**. The first run installs dependencies (needs internet once).
-
-A console window shows a QR code and a 6-digit PIN, and your browser opens the
-pairing page at `http://localhost:8765/pair`.
-
-If Windows Firewall asks about Node.js, tick **Private networks** and click **Allow**.
-(Missed it? Right-click `scripts\allow-firewall.bat` → *Run as administrator*.)
-
-### 4. Pair your phone
-1. Connect the phone to the **same Wi-Fi** as the PC.
-2. Scan the QR code with the phone camera (or type the address, e.g. `http://192.168.1.20:8765`, into Chrome).
-3. Enter the PIN. Done: the deck appears.
-
-Each PIN pairs one phone and then changes. Manage paired phones on the pairing page.
-
-### 5. Set your project folder
-On the phone tap **⚙️ → Project folder** and enter the repo you work in, e.g.
-`C:\Users\you\code\my-app`. The git and npm buttons run there (`{projectDir}`).
-
-### 6. Install the Android app (recommended)
-The Android app runs the deck full screen, scans the QR code, vibrates on press and keeps the screen awake.
-
-1. On the PC, double-click `android\build-apk.bat` (needs Android Studio installed; first build takes a few minutes).
-2. With Phone Deck running, open `http://YOUR-PC-IP:8765/app.apk` on the phone (the pairing page shows a QR for it), and install it.
-   Android will ask you to allow installs from your browser once.
-3. Open **Phone Deck**, tap **scan qr code**, scan the QR on the PC, and enter the PIN.
-
-The app shows the deck straight from your PC, so updating the PC side updates the app's screens too.
-
-### 6b. Or use it in Chrome
-- **Home screen icon:** in Chrome tap **⋮ → Add to Home screen**.
-- **True full-screen app** (no address bar, works offline from the home screen):
-  Chrome only installs PWAs from secure origins, so allow your PC's address once:
-  1. Open `chrome://flags/#unsafely-treat-insecure-origin-as-secure` on the phone.
-  2. Enter your deck address, e.g. `http://192.168.1.20:8765`, set the flag to **Enabled**, relaunch Chrome.
-  3. Open the deck again and choose **⋮ → Install app**.
-  This also enables "Keep screen on" and the Copy button in command output.
-- Or just use **⚙️ → Full screen** inside the app.
-
-If Chrome shows a "connection is not secure" warning for the address, choose to continue: the traffic
-stays on your home network.
-
-### 7. Start automatically with Windows (optional)
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\autostart-on.ps1
-```
-Undo with `scripts\autostart-off.ps1`.
+The original button grid (shortcuts, commands, macros, live tiles) is still there:
+turn on **classic deck** in the phone settings. See [Classic deck](#classic-deck) below.
 
 ---
 
-## Editing buttons
+## Windows setup
 
-Tap ✏️ to enter edit mode (buttons wiggle).
+### Option A: installer
+Run `PhoneDeck-Setup-<version>.exe` (built with `installer\build.ps1`). It brings its own Node.js,
+starts Phone Deck at sign-in and adds a **Phone Deck** app to the Start menu.
 
-- **Tap a button** to change its label, emoji icon, color and action. **Test** runs it without saving.
+### Option B: from this folder
+1. Install Node.js **22.5 or newer**: `winget install OpenJS.NodeJS.LTS`, then reopen PowerShell and check `node -v`.
+2. Put the `phone-deck` folder somewhere permanent.
+3. Double-click **`Setup Phone Deck.cmd`**. It installs the packages, starts Phone Deck at sign-in,
+   adds shortcuts, allows it through the firewall (asks for admin), starts it and opens the pairing page.
+   Run `setup.ps1 -Check` first to see what it would do without changing anything.
+
+Just trying it? `start.bat` runs it in a console window instead.
+
+Phone Deck then lives in the tray by the clock:
+- **green** = a phone is connected, **grey** = none, **red** = a problem (hover to read it).
+- Right-click for *Pair a phone*, *Settings*, *Open log*, *Restart*, *Quit*.
+
+### Pair your phone
+1. Install the Android app (below), or open `http://YOUR-PC-IP:8765` in Chrome on the phone.
+2. The phone looks for PCs on your Wi-Fi. Tap yours.
+3. Click **Allow** on the PC. Done.
+
+Other ways in:
+- **QR code / PIN:** on the phone tap *scan qr or use a pin* and scan the code on the PC's pairing page, or type its 6-digit PIN.
+- **Tailscale:** a phone signed in to the same Tailscale account as the PC pairs by itself.
+
+### The Android app (recommended)
+Full screen, QR scanning, vibration, keeps the screen awake, saves files from the PC to the phone's Downloads,
+and wakes the PC over Wi-Fi.
+
+1. Build it once: double-click `android\build-apk.bat` (needs Android Studio).
+2. Open `http://YOUR-PC-IP:8765/app.apk` on the phone (the pairing page shows a QR for it) and install it.
+
+The app shows the pages straight from your PC, so updating the PC updates the screens too.
+When the PC has a newer app, the phone offers to update.
+
+### Use it away from home (Tailscale)
+Install Tailscale on the PC (`winget install Tailscale.Tailscale`) and on the phone, and sign in to the same account on both.
+The phone then reaches the PC anywhere, encrypted. In the PC settings window you can also make Phone Deck
+answer **only** over Tailscale.
+
+### Optional: restart or shut down from the sign-in screen
+`setup.ps1 -BootHelper` adds a small helper that runs before anyone signs in
+and lets paired phones restart or shut the PC down. Remove it with `setup.ps1 -RemoveBootHelper`.
+
+---
+
+## The PC settings window
+
+Open it from the tray icon or the **Phone Deck** app. It has:
+
+- **Overview** and **Problems** (helpers that keep failing, an expired Spotify login…).
+- **Connection:** how phones pair on Wi-Fi (*Allow on the PC* or no check), Tailscale auto-pair, Tailscale only.
+- **Pages on the phone:** hide pages.
+- **Accounts:** Spotify (your own developer Client ID) and game stores (Steam key, Epic sign-in) for your full game library.
+- **Games:** add games by hand or hide them.
+- **Paired phones:** see and remove them.
+- **Log:** the latest lines of `agent.log`.
+
+---
+
+## Classic deck
+
+A grid of buttons you design yourself. Turn it on in the phone settings (*classic deck*).
+It starts with three pages: **Code** (VS Code shortcuts), **Git & Dev** (git and npm commands, dev links)
+and **Media & PC**.
+
+Tap ✏️ to edit (buttons wiggle):
+- **Tap a button** to change its label, icon, color and action. **Test** runs it without saving.
 - **Tap an empty slot (+)** to add a button.
-- **Move:** open a button, tap *Move*, then tap the slot to swap with.
-- **Pages:** tap *+ Page* to add one; tap the active page tab to rename, reorder or delete it.
-- **Grid size:** ⚙️ → Columns / Rows (default 4 × 5; try 5 × 3 for landscape).
+- **Pages:** *+ Page* adds one; tap the active page tab to rename, reorder or delete it.
 - **Backup / share:** ⚙️ → Export / Import (JSON).
-- Swipe left/right on the grid to change pages.
 
-### Live tiles
-Any button can also show a value that updates by itself. In the button editor pick a **Live tile**:
-
-| Live tile | Shows |
-|---|---|
-| Git branch & changes | Current branch, number of changed files, commits ahead/behind. Green dot = clean, orange = uncommitted changes. |
-| Website / dev server up? | UP or DOWN for a URL such as `http://localhost:3000`, with response time. |
-| CPU usage / Memory usage | Percentage with a bar along the bottom. |
-| Clock | Time and date. |
-| Command output | First line of any command's output, refreshed every N seconds (e.g. `node -v`, `docker ps -q \| find /c /v ""`). |
-
-The button still runs its normal action when tapped, and its tile refreshes right after.
-Tiles only update while a phone is connected.
-
-### Macros
-Pick **Macro (several steps)** and write one step per line:
-```
-# save everything in VS Code, then run tests
-key ctrl+k s
-wait 300
-terminal npm test
-```
-Steps: `key <shortcut>`, `text <text>` (`\n` = Enter), `enter`, `wait <ms>`, `run <command>` (hidden, in the
-project folder), `terminal <command>` (new window), `open <url>`, `launch <app>`, `media <playpause|next|prev|volup|voldown|mute>`.
-Lines starting with `#` are comments.
-
-### Auto-switch pages (profiles)
-Each page can be linked to PC apps. When one of them is focused on the PC, the phone jumps to that page.
-In edit mode tap the active page tab, then fill in *Switch to this page when these PC apps are focused*
-(process names, e.g. `Code, WindowsTerminal, chrome, Spotify`). Focus the app on the PC and tap **+ Add focused app**
-to fill in the exact name. Turn it off in ⚙️ → *Switch pages with the focused PC app*.
-
-Defaults: **Code** ← VS Code, **Git & Dev** ← Windows Terminal / cmd / PowerShell, **Media & PC** ← Spotify.
-
-> Updating from v0.1? Your existing buttons are kept. To get the new default tiles and macros, use
-> ⚙️ → **Reset buttons** (this replaces your current layout; Export it first if you changed it).
+Set **⚙️ → Project folder** to the repo you work in: git and npm buttons run there (`{projectDir}`).
 
 ### Action types
 
 | Action | What it does | Example |
 |---|---|---|
-| Keyboard shortcut | Sends keys to the focused window. Chords are separated by spaces. | `ctrl+shift+p`, `win+shift+s`, `ctrl+k s` |
+| Keyboard shortcut | Sends keys to the focused window. Chords are separated by spaces. | `ctrl+shift+p`, `ctrl+k s` |
 | Type text | Types a snippet, optionally presses Enter. | `git commit -m ""` |
-| Open app / file / folder | Opens anything Windows can `start`. | `code`, `notepad`, `C:\Tools\app.exe`, `spotify:`, `ms-settings:` |
+| Open app / file / folder | Opens anything Windows can `start`. | `code`, `C:\Tools\app.exe`, `spotify:`, `ms-settings:` |
 | Open website | Opens a URL in your default browser. | `http://localhost:3000` |
-| Run command / script | Runs in `cmd.exe`. Show output on phone, open a new terminal window, or run silently. | `git status`, `npm run dev`, `python script.py` |
+| Run command / script | Runs in `cmd.exe`: output on the phone, a new terminal window, or silently. | `git status`, `npm run dev` |
 | Media / volume | Play/pause, next, previous, stop, volume, mute. | |
 | Windows | Lock, sleep, Task Manager, Explorer, Settings. | |
-| Macro | Runs several steps in order (see above). | |
+| OBS Studio | Record, pause, stream, virtual cam, switch scene, mute a source. | |
+| Macro | Several steps in order (see below). | |
 | Go to page | Switches page on the phone (use it like a folder). | |
 
 Key names: `ctrl alt shift win`, `a`–`z`, `0`–`9`, `f1`–`f24`, `enter esc tab space backspace delete insert
@@ -150,46 +126,74 @@ home end pageup pagedown up down left right`, `` ` - = [ ] \ ; ' , . / ``, `prin
 
 Variables usable in any field: `{projectDir}`, `{home}`.
 
+### Macros
+One step per line:
+```
+# save everything in VS Code, then run tests
+key ctrl+k s
+wait 300
+terminal npm test
+```
+Steps: `key <shortcut>`, `text <text>` (`\n` = Enter), `enter`, `wait <ms>`, `run <command>` (hidden, in the
+project folder), `terminal <command>` (new window), `open <url>`, `launch <app>`, `media <playpause|next|prev|volup|voldown|mute>`,
+`page <name>`. Lines starting with `#` are comments.
+
+### Live tiles
+A button can show a value that updates by itself: git branch & changes, website up/down, CPU, memory,
+clock, or the first line of any command. Tiles only update while a phone is connected.
+
+### Auto-switch pages
+Link a page to PC apps (e.g. `Code, WindowsTerminal, Spotify`): when one is focused on the PC, the phone jumps to that page.
+Set it by tapping the active page tab in edit mode.
+
 ---
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| Phone can't open the page | Same Wi-Fi? Run `scripts\allow-firewall.bat` as admin, and set the Wi-Fi to **Private** in Windows Settings → Network. Guest/office networks often block device-to-device traffic. |
-| QR shows the wrong IP (VPN, WSL, Hyper-V) | The pairing page has a "Wrong network?" picker with your other addresses. |
+| Phone can't find or open the PC | Same Wi-Fi? Set the Wi-Fi to **Private** in Windows Settings → Network, and run `scripts\allow-firewall.bat` as admin. Guest/office networks often block device-to-device traffic. |
+| Wrong address on the pairing page (VPN, WSL, Hyper-V) | The pairing page has a "Wrong network?" picker with your other addresses. |
 | Shortcuts don't reach an app | Windows blocks input into apps running **as administrator** unless Phone Deck also runs as admin. |
-| Red dot / "Not connected" | The PC agent isn't running or the PC went to sleep. It reconnects automatically. |
-| Phone says "no longer paired" | The phone was removed on the pairing page; pair again with the new PIN. |
+| Tray icon is red | Hover it, or open the settings window: *Problems* says what is failing. |
+| Phone says "no longer paired" | The phone was removed in the settings window; pair again. |
 | Port 8765 is taken | Set `"port"` in `%APPDATA%\PhoneDeck\settings.json`, or run with `set PORT=9000 && start.bat`. |
 
-Your buttons, settings and paired phones live in `%APPDATA%\PhoneDeck\`
-(`deck.json`, `settings.json`, `clients.json`). Delete `deck.json` to get the defaults back.
+Everything Phone Deck keeps lives in `%APPDATA%\PhoneDeck\` (`settings.json`, `deck.json`, `clients.json`,
+`agent.log`, and a few files for Spotify, games, sites and workspaces). Delete `deck.json` to get the default buttons back.
 
 ## Security notes
-- Only phones that paired with a PIN can connect. Tokens are stored hashed on the PC; revoke them on the pairing page.
-- Five wrong PINs from one device lock it out for a minute and rotate the PIN.
-- The pairing page and device management only work from the PC itself (`localhost`).
-- A paired phone can run any command on your PC, by design. Only pair your own devices and use it on trusted networks.
-- Traffic is plain HTTP/WebSocket on your LAN; don't expose port 8765 to the internet.
+- Only paired phones can connect. Their login tokens are stored hashed on the PC; remove phones in the settings window.
+- Five wrong PINs from one device lock it out for a minute and change the PIN.
+- The pairing page and settings only work from the PC itself (`localhost`).
+- A paired phone can run any command on your PC, by design. Only pair your own devices.
+- Keep Wi-Fi pairing on **Allow on the PC**. *No check* lets anyone on your Wi-Fi pair.
+- Traffic on Wi-Fi is plain HTTP on your home network; Tailscale traffic is encrypted. Don't expose port 8765 to the internet.
+- Spotify, Steam and Epic logins stay on the PC (in `%APPDATA%\PhoneDeck`) and never reach the phone.
 
 ---
 
 ## Project layout
 
 ```
-src/server.js            HTTP + WebSocket server, pairing
+src/server.js            HTTP + WebSocket server, pairing, tray, PC-only settings API
+src/run.js               keeps the agent running (restarts it if it crashes), writes agent.log
+src/hub.js               the phone pages: web, files, windows, display, apps; routes to the modules below
+src/focus.js power.js quick.js docker.js games.js watch.js spotify.js obs.js accounts.js
 src/store.js             settings / deck / paired phones (JSON in %APPDATA%\PhoneDeck)
-src/actions/*.js         one file per action type (registry in index.js)
-src/tiles/*.js           live tile providers (registry + polling in index.js)
-android/                 Android app (WebView shell + QR scan, haptics, keep-awake); build-apk.bat
-src/platform/            Windows input (SendInput via a PowerShell helper), launching, commands
-public/                  phone web app (no build step) + PC pairing page
-defaults/deck.json       default coding deck
+src/actions/*.js         classic deck action types (registry in index.js)
+src/tiles/*.js           classic deck live tiles (registry + polling in index.js)
+src/platform/            Windows helpers in PowerShell (winhub.ps1 does most of it), key names
+src/boot.js              the sign-in screen helper
+public/                  phone app (app.js = classic deck, zones.js = the pages) + PC pairing and settings pages
+android/                 Android app (WebView shell); build-apk.bat
+desktop/                 the Phone Deck Windows app (a window around the settings page)
+installer/               Inno Setup installer; build.ps1
+defaults/deck.json       default classic deck
 test/                    `npm test`
 ```
 
-### Adding an action type (for later phases)
+### Adding a classic deck action type
 Create `src/actions/myaction.js`:
 ```js
 module.exports = {
@@ -200,11 +204,9 @@ module.exports = {
   async run({ thing }, ctx) { /* do it */ return { message: 'Done' }; },
 };
 ```
-and add it to the list in `src/actions/index.js`. The phone's button editor builds its form from `fields`
-automatically. Return `{ output: { title, text } }` to show a result sheet on the phone.
+and add it to the list in `src/actions/index.js`. The phone's button editor builds its form from `fields`.
+Return `{ output: { title, text } }` to show a result sheet on the phone.
 
 ### Adding a live tile provider
 Create `src/tiles/mytile.js` with `{ type, name, icon, fields, minInterval, defaultInterval, async read(params, ctx) }`
 where `read` returns `{ value, sub?, state?: 'ok'|'warn'|'bad', level?: 0..1 }`, and add it to `src/tiles/index.js`.
-
-Planned next: OBS integration.

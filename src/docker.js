@@ -55,7 +55,7 @@ function createDocker({ runInTerminal }) {
       }
       case 'dockershell': { // a terminal on the PC, inside the container
         const id = safeId(m.id);
-        runInTerminal(`"${DOCKER}" exec -it ${id} sh -c "command -v bash >/dev/null && exec bash || exec sh"`, process.env.USERPROFILE, require('path').join(process.env.APPDATA || '.', 'PhoneDeck'));
+        runInTerminal(`"${DOCKER}" exec -it ${id} sh -c "command -v bash >/dev/null && exec bash || exec sh"`, process.env.USERPROFILE, require('./store').dataDir);
         return { ok: true };
       }
       case 'dockerimages': {

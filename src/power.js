@@ -5,7 +5,7 @@ const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 
-const FILE = path.join(process.env.APPDATA || '.', 'PhoneDeck', 'power.json');
+const FILE = path.join(require('./store').dataDir, 'power.json'); // PHONEDECK_DATA aware, like every other data file
 const run = (cmd, args, ms = 15000) => new Promise((res) => execFile(cmd, args, { windowsHide: true, timeout: ms, maxBuffer: 4 << 20 }, (e, out) => res(e ? '' : String(out))));
 const ps = (cmd) => run('powershell', ['-NoProfile', '-Command', cmd]);
 

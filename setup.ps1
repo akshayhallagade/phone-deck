@@ -20,7 +20,7 @@ if (-not $node) {
   exit 1
 }
 $v = (& node -v).TrimStart('v'); Info "found $v at $node"
-if ([int]$v.Split('.')[0] -lt 20) { Write-Host '  Phone Deck needs Node.js 20 or newer. Update it: winget upgrade OpenJS.NodeJS.LTS' -ForegroundColor Red; exit 1 }
+if ([version]$v -lt [version]'22.5') { Write-Host '  Phone Deck needs Node.js 22.5 or newer. Update it: winget upgrade OpenJS.NodeJS.LTS' -ForegroundColor Red; exit 1 }
 
 Step 'Packages'
 if (Test-Path (Join-Path $here 'node_modules\ws')) { Info 'already installed' }

@@ -16,7 +16,7 @@ const Z = {
   out: null, // last output {zone, title, text, ok, code}
   drag: false,
 };
-// The owner removed the git and VS code pages (zCode is kept; add 'code' back here to bring it back).
+// The git and VS code pages are left out (zCode is kept; add 'code' back here to bring it back).
 const ZONES = ['media', 'web', 'files', 'focus', 'games', 'display', 'quick', 'sys', 'docker']; // everyday first, then pc controls, then dev
 if (Z.zone === 'power') { Z.zone = 'quick'; LS.set('qTab', 'power'); } // power is a tab of quick now
 /** Pages shown in the menu: the PC's settings window can hide some. */
@@ -999,7 +999,7 @@ function zFiles(stage, ctx) {
 /** Right panel: your favourite sites (tap to open, hold to remove). */
 function webSitesPanel(ctx, B, P) {
   const add = el('button', 'nlink', '+ add');
-  add.onclick = () => appSheet('add a site', (sh, close) => { const row = nameInput('', (v) => { close(); dispCall({ op: 'webadd', url: v }, (l) => { Z.webSites = l; renderZone(); toast('added'); }); }); row.querySelector('input').placeholder = 'github.com'; row.querySelector('button').textContent = 'add'; sh.append(row); });
+  add.onclick = () => appSheet('add a site', (sh, close) => { const row = nameInput('', (v) => { close(); dispCall({ op: 'webadd', url: v, b: B?.id, p: P }, (l) => { Z.webSites = (Z.webSitesBy || {})[B?.id] = l; renderZone(); toast('added'); }); }); row.querySelector('input').placeholder = 'github.com'; row.querySelector('button').textContent = 'add'; sh.append(row); });
   ctx.append(head(`sites${B ? ' · open in ' + B.name : ''}`, add));
   const grid = div('wsites wsites-big');
   if (!Z.webSites) for (let i = 0; i < 6; i++) grid.append(div('wsite skel-site skel'));
@@ -1011,7 +1011,7 @@ function webSitesPanel(ctx, B, P) {
     holdTap(b, () => { vibrate(8); dispCall({ op: 'webopen', url: x.url, b: B?.id, p: P }, () => toast('opened ' + x.name)); },
       () => appSheet(x.name, (sh, close) => {
         sh.append(div('dim small', x.url));
-        const del = el('button', 'wclose', 'remove from sites'); del.onclick = () => { close(); dispCall({ op: 'webdel', url: x.url }, (l) => { Z.webSites = l; renderZone(); }); };
+        const del = el('button', 'wclose', 'remove from sites'); del.onclick = () => { close(); dispCall({ op: 'webdel', url: x.url, b: B?.id, p: P }, (l) => { Z.webSites = (Z.webSitesBy || {})[B?.id] = l; renderZone(); }); };
         sh.append(del);
       }));
     grid.append(b);
@@ -1038,10 +1038,11 @@ function webRefresh() {
   };
   every('brw', 5000, { op: 'webbrowsers' }, (d) => { const c = !same(d, Z.webBrowsers); Z.webBrowsers = d; webDraw(c); });
   every('tab', 3000, { op: 'webtab' }, (d) => { const c = !same(d, Z.webTab); Z.webTab = d; webDraw(c); });
-  if (!Z.webSites) every('sites', 60000, { op: 'websites' }, (d) => { Z.webSites = d; webDraw(true); });
   const list = Z.webBrowsers; if (!list) return;
   const B = list.find((b) => b.id === LS.get('webB', '')) || list.find((b) => b.on) || list[0]; if (!B) return;
   const P = LS.get('webP:' + B.id, '') || B.profiles[0]?.dir;
+  const SS = Z.webSitesBy || (Z.webSitesBy = {}); Z.webSites = SS[B.id]; // each browser has its own sites
+  if (!SS[B.id]) every('sites:' + B.id, 60000, { op: 'websites', b: B.id, p: P }, (d) => { SS[B.id] = d; Z.webSites = d; webDraw(true); });
   const D = Z.webData || (Z.webData = {}); const sel = B.id + '|' + P;
   const put = (k) => (d) => { if (sel !== (Z.webSel || sel)) return; const c = !same(d, D[k]); D[k] = d; webDraw(c); };
   if (Z.webSel !== sel) { Z.webSel = sel; for (const k of Object.keys(D)) delete D[k]; }
@@ -1596,7 +1597,7 @@ function zQuick(stage, ctx) {
   if (st.hdr != null) tile(st.hdr, 'star', 'HDR', 'laptop', disp('hdr', (on) => `laptop hdr ${on ? 'on' : 'off'}`));
   page.append(tiles);
 
-  // volume + laptop brightness (laptop only, never the BenQ)
+  // volume + laptop brightness (laptop only, never an external screen)
   const sl = div('qsl');
   const v = state.volume;
   const vr = div('qvol'); const vbar = div('dbar'); const vfill = div('dfill'); const vval = span('dval', v ? (v.muted ? 'mute' : v.level + '%') : '…'); vbar.append(vfill);
@@ -2555,7 +2556,7 @@ function zDisplay(stage, ctx) {
 }
 
 
-/** The laptop brightness control, opened from the sun. Laptop only, never the BenQ. */
+/** The laptop brightness control, opened from the sun. Laptop only, never an external screen. */
 function briSheet(m0, onChange) {
   const m = Z.screens.find((x) => x.dev === m0.dev) || m0; // the newest reading, not the one the page was drawn with
   appSheet('laptop brightness', (sh) => {
@@ -2572,7 +2573,7 @@ function briSheet(m0, onChange) {
     sh.append(big, bar, row);
   });
 }
-/** Laptop brightness: slide along the bar, or tap a mark. Laptop only, never the BenQ. */
+/** Laptop brightness: slide along the bar, or tap a mark. Laptop only, never an external screen. */
 function briBar(m, onSet) {
   const row = div('dbri');
   const bar = div('dbar'); const fill = div('dfill'); const val = span('dval', '');

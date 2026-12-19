@@ -138,7 +138,7 @@ function trayUpdate() {
   const tailscale = lanAddresses().some((a) => /tailscale/i.test(a.name) || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address));
   if (problems.size) tray.set('red', `Phone Deck · problem: ${[...problems.values()][0].text}`);
   else if (names.length) tray.set('green', `Phone Deck · ${names.join(', ')} connected`);
-  else if (!tailscale) tray.set('red', 'Phone Deck · Tailscale is off: phone works only on home Wi-Fi');
+  else if (!tailscale && TS_EXE.includes('\\')) tray.set('red', 'Phone Deck · Tailscale is off: phone works only on home Wi-Fi'); // installed but off; no Tailscale at all is fine
   else tray.set('grey', 'Phone Deck · no phone connected');
 }
 

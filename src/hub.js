@@ -286,8 +286,25 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
   }
   const sitesFile = path.join(store.dataDir, 'sites.json');
   const SITE_SEED = [{ url: 'https://github.com', name: 'github' }, { url: 'https://claude.ai', name: 'claude' }, { url: 'http://localhost:3000', name: 'localhost' }];
-  const sitesRead = () => { try { return JSON.parse(fs.readFileSync(sitesFile, 'utf8')); } catch { return SITE_SEED.slice(); } };
-  const sitesWrite = (l) => fs.writeFileSync(sitesFile, JSON.stringify(l, null, 2));
+  // One list per browser: { chrome: [...], msedge: [...] }. The old single list is the starting point for each.
+  const sitesAll = () => { let j; try { j = JSON.parse(fs.readFileSync(sitesFile, 'utf8')); } catch { j = {}; } return Array.isArray(j) ? { _: j } : j; };
+  const sitesRead = (b, p) => { const a = sitesAll(); return a[b] || startSites(b, p, a._ || SITE_SEED); };
+  const sitesWrite = (b, l) => { const a = sitesAll(); a[b] = l; fs.writeFileSync(sitesFile, JSON.stringify(a, null, 2)); return l; };
+  /** First look at a browser: the sites you visit most in it (its "Top Sites" file), then the old shared ones. */
+  function startSites(b, p, base) {
+    const out = []; const seen = new Set(); const add = (url, name) => {
+      try { const u = new URL(url); if (!/^https?:$/.test(u.protocol)) return; const h = u.hostname.replace(/^www\./, ''); if (seen.has(h) || out.length >= 9) return; seen.add(h); out.push({ url: u.origin + '/', name: String(name || h.split('.')[0]).slice(0, 24) }); } catch {}
+    };
+    try {
+      const B = BRW.find((x) => x.id === b); const f = path.join(profDir(B, p), 'Top Sites');
+      const tmp = path.join(require('os').tmpdir(), `pd-top-${b}.db`); fs.copyFileSync(f, tmp); // the browser keeps it locked while open
+      const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(tmp, { readOnly: true });
+      for (const r of db.prepare('SELECT url, title FROM top_sites ORDER BY url_rank LIMIT 12').all()) add(r.url, String(r.title || '').split(/ [-|–·] /)[0].trim() || null);
+      db.close(); fs.rmSync(tmp, { force: true });
+    } catch {}
+    for (const x of base) add(x.url, x.name);
+    return out;
+  }
   /** A site's own icon (favicon), fetched once on the PC and kept as a small picture. */
   async function favicon(url) {
     try {
@@ -431,17 +448,17 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
         return { ok: true };
       }
       case 'websites': { // first time: fetch the icons of the starting sites
-        const list = sitesRead(); const missing = list.filter((x) => !('icon' in x));
-        if (missing.length) { for (const x of missing) x.icon = await favicon(x.url); sitesWrite(list); }
-        return list;
+        const b = brw(m.b).id; const list = sitesRead(b, m.p); const missing = list.filter((x) => !('icon' in x));
+        if (missing.length) await Promise.all(missing.map(async (x) => { x.icon = await favicon(x.url); }));
+        return sitesWrite(b, list);
       }
       case 'webadd': {
         const url = cleanUrl(m.url); if (!url) throw new Error('That is not a web address');
-        const list = sitesRead().filter((x) => x.url !== url);
+        const b = brw(m.b).id; const list = sitesRead(b, m.p).filter((x) => x.url !== url);
         const name = String(m.name || '').trim().slice(0, 24) || new URL(url).hostname.replace(/^www\./, '').split('.')[0];
-        list.push({ url, name, icon: await favicon(url) }); sitesWrite(list); return list;
+        list.push({ url, name, icon: await favicon(url) }); return sitesWrite(b, list);
       }
-      case 'webdel': { const list = sitesRead().filter((x) => x.url !== m.url); sitesWrite(list); return list; }
+      case 'webdel': { const b = brw(m.b).id; return sitesWrite(b, sitesRead(b, m.p).filter((x) => x.url !== m.url)); }
     }
     return null;
   }
@@ -691,8 +708,9 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
         return { mode: m.mode };
       }
       case 'modes': case 'setmode': {
-        const lap = (await screens()).find((x) => x.laptop);
-        if (!lap) throw new Error('Laptop screen not found'); // resolution and refresh: laptop only, never the BenQ
+        // resolution and refresh: the laptop panel; a PC with no laptop panel uses its main screen
+        const scr = await screens(); const lap = scr.find((x) => x.laptop) || scr.find((x) => x.primary);
+        if (!lap) throw new Error('No screen found');
         if (m.op === 'modes') return hub.call('modes', lap.dev);
         const [w, h, hz] = [m.w, m.h, m.hz].map((v) => Math.round(Number(v)));
         if (!(w >= 640 && h >= 480 && hz >= 24 && hz <= 500)) throw new Error('Bad mode');
@@ -713,26 +731,6 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
   const appsFile = path.join(store.dataDir, 'apps.json');
   const appsData = () => { try { return { recent: [], ...JSON.parse(fs.readFileSync(appsFile, 'utf8')) }; } catch { return { recent: [] }; } };
   const appsSave = (d) => fs.writeFileSync(appsFile, JSON.stringify({ layout: d.layout, recent: d.recent, startStamp: d.startStamp }, null, 2));
-  // First run: the owner's Start "Pinned" area. Order and members come from Export-StartLayout (which lists every
-  // pin in order but not the folder names); folder names and where each folder starts come from the owner's screenshot.
-  const SEED = [
-    ['Window Apps', ['Excel', 'PowerPoint', 'Word', 'Outlook', 'Microsoft Store', 'OneNote']],
-    ['Lenovo Apps', ['User Guide', 'Lenovo Vantage', 'Lenovo Subscription Marketplace']],
-    ['System Tools', ['Calculator', 'Paint', 'Notepad', 'Clock', 'Snipping Tool', 'Photos', 'File Explorer', 'PowerToys (Preview)', 'Command Palette', 'WSL Settings', 'WSL']],
-    ['Games', ['Titanfall\u2122 2', 'speed', 'GTAVLauncher', 'ELDEN RING', 'Forza Horizon 6', 'Clash of Clans', 'XBOX', 'Google Play Games', 'EA', 'Steam', 'NVIDIA App', 'Epic Games Launcher']],
-    ['Browsers', ['Microsoft Edge', 'Brave']],
-    ['Work Apps', ['Figma', 'Postman', 'pgAdmin 4', 'Node.js', 'Android Studio', 'Docker Desktop', 'GitHub Desktop', 'Ubuntu']],
-    ['Personal', ['Lively Wallpaper', 'Spotify']],
-    ['Productivity', ['Quick Share', 'Notion', 'Chrome Remote Desktop', 'Google Photos', 'Command Code']],
-    'Settings', 'Google Chrome', 'WhatsApp', 'Visual Studio Code', 'Visual Studio Code - Insiders', 'NetSpeed Bar', 'Claude',
-    ['Crafts', ['PdfCraft', 'ArtCraft Launcher']],
-    'OBS Studio', '\u00b5Torrent', 'Tailscale',
-  ];
-  function seedLayout(apps) {
-    const id = (n) => apps.find((a) => a.name === n || a.name.normalize('NFKC') === n.normalize('NFKC'))?.id;
-    return SEED.map((x) => (typeof x === 'string' ? { type: 'app', id: id(x) } : { type: 'group', name: x[0], apps: x[1].map(id).filter(Boolean) }))
-      .filter((x) => x.type === 'group' || x.id);
-  }
   function cleanLayout(l) {
     if (!Array.isArray(l)) throw new Error('Bad layout');
     return l.slice(0, 100).map((x) => (x?.type === 'group'
@@ -760,7 +758,8 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
     switch (m.op) {
       case 'list': {
         if (m.fresh || !appsCache || Date.now() - appsAt > 600_000) { appsCache = await hub.call('apps'); appsAt = Date.now(); }
-        if (!d.layout) { d.layout = seedLayout(appsCache); appsSave(d); }
+        // first run: no folders yet; startSync below copies this PC's Start pins in their order (Windows doesn't tell folder names)
+        if (!d.layout) d.layout = [];
         try { await startSync(d, appsCache); } catch (err) { console.error('start sync:', err.message); }
         return { apps: appsCache, layout: d.layout, recent: d.recent };
       }
@@ -851,7 +850,7 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
         return true;
       }
       case 'bri': case 'con': {
-        // Only the laptop panel: the owner asked that the BenQ's controls are never touched.
+        // Only the laptop panel: external screens' own controls (DDC/CI) are never touched.
         const isLaptop = msg.dev === 'laptop' || !!(monitors || []).find((mo) => mo.laptop && mo.dev === msg.dev);
         if (!isLaptop || msg.t !== 'bri') throw new Error('Only the laptop screen brightness can be changed');
         const target = 'laptop';
