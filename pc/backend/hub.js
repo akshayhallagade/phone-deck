@@ -115,12 +115,15 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
   const power = createPower({ broadcast }); // sleep / restart / timers / battery (backend/power.js)
   const quick = createQuick(); // Wi-Fi / Bluetooth / hotspot (backend/quick.js)
   const docker = createDocker({ runInTerminal: require('./platform').runInTerminal }); // containers, images (backend/docker.js)
+  // Background scans (games, installs/builds, share bars) get their own helper: the main one answers one request at a time,
+  // and behind these slow ones (app icons ~4 s, process lists ~1 s) the live stats/windows timed out after a restart.
+  const bg = new (require('./platform').LineHelper)('winhub.ps1', 'winhub-bg');
   // the Start menu's own "Games" folder (apps.json layout) and the app list, so the games page matches what you pinned
-  const startGames = async () => { if (!appsCache) { appsCache = await hub.call('apps'); appsAt = Date.now(); } const g = (appsData().layout || []).find((x) => x.type === 'group' && /^games?$/i.test(x.name || '')); return { ids: g?.apps || [], apps: appsCache }; };
+  const startGames = async () => { if (!appsCache) { appsCache = await bg.call('apps'); appsAt = Date.now(); } const g = (appsData().layout || []).find((x) => x.type === 'group' && /^games?$/i.test(x.name || '')); return { ids: g?.apps || [], apps: appsCache }; };
   const accounts = require('./accounts').createAccounts({ dataDir: store.dataDir, steamRoot: () => games.steamRoot() });
-  const games = require('./games').createGames({ accounts, hub, input, parseShortcut, openTarget, dataDir: store.dataDir, startGames, micState: () => focus.micState(), launchApp: (id) => hub.call('launch', Buffer.from(id).toString('base64')) }); // the games page (backend/games.js)
+  const games = require('./games').createGames({ accounts, hub: bg, input, parseShortcut, openTarget, dataDir: store.dataDir, startGames, micState: () => focus.micState(), launchApp: (id) => hub.call('launch', Buffer.from(id).toString('base64')) }); // the games page (backend/games.js)
   // mic/camera, screen share, installs and builds, downloads (backend/watch.js)
-  const watch = require('./watch').createWatch({ hub, input, parseShortcut, liveUse: require('./focus').liveUse, broadcast, games, phones: () => [...wss.clients].filter((w) => w.authed).length });
+  const watch = require('./watch').createWatch({ hub: bg, input, parseShortcut, liveUse: require('./focus').liveUse, broadcast, games, phones: () => [...wss.clients].filter((w) => w.authed).length });
   const watchers = (topic) => [...wss.clients].filter((ws) => ws.authed && ws.topics && ws.topics.has(topic));
   const sendTo = (topic, msg) => { const data = JSON.stringify(msg); for (const ws of watchers(topic)) if (ws.readyState === 1) ws.send(data); };
   if (obs) obs.onState = (st) => { const key = JSON.stringify(st); if (key !== last.obs) { last.obs = key; sendTo('obs', { t: 'obs', state: st }); } };
@@ -466,19 +469,12 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
   // ---------------------------------------------------------------- files page (a file explorer)
   const psJson = (script) => new Promise((res) => execFile('powershell', ['-NoProfile', '-Command', script], { windowsHide: true, timeout: 15000, maxBuffer: 4 << 20 },
     (e, out) => { try { res(JSON.parse(String(out))); } catch { res(null); } }));
-  let fsPlaces = null; let fsDrivesAt = 0; let fsDrives = [];
-  /** Your own folders (they may live in OneDrive) and every drive with its name and free space. */
-  async function fsHome() {
-    if (!fsPlaces) {
-      const k = await psJson(`$s=(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders');
-        @{desktop=[Environment]::GetFolderPath('Desktop'); downloads=$s.'{374DE290-123F-4565-9164-39C4925E467B}'; documents=[Environment]::GetFolderPath('MyDocuments');
-          pictures=[Environment]::GetFolderPath('MyPictures'); music=[Environment]::GetFolderPath('MyMusic'); videos=[Environment]::GetFolderPath('MyVideos'); home=$env:USERPROFILE} | ConvertTo-Json -Compress`) || {};
-      fsPlaces = ['desktop', 'downloads', 'documents', 'pictures', 'music', 'videos', 'home'].filter((n) => k[n] && fs.existsSync(k[n])).map((n) => ({ id: n, name: n === 'home' ? require('os').userInfo().username : n[0].toUpperCase() + n.slice(1), path: k[n] }));
-    }
-    if (Date.now() - fsDrivesAt > 30000) {
-      const d = await psJson("@(Get-CimInstance Win32_LogicalDisk | % { @{ id=$_.DeviceID; label=$_.VolumeName; type=$_.DriveType; size=[double]$_.Size; free=[double]$_.FreeSpace } }) | ConvertTo-Json -Compress");
-      if (d) { fsDrives = [].concat(d).filter((x) => x.size > 0).map((x) => ({ path: x.id + '\\', name: `${x.label || (x.type === 2 ? 'USB Drive' : x.type === 4 ? 'Network' : 'Local Disk')} (${x.id})`, size: x.size, free: x.free })); fsDrivesAt = Date.now(); }
-    }
+  let fsPlaces = null; let fsDrivesAt = 0; let fsDrives = []; let fsHomeBusy = null;
+  /** Your own folders (they may live in OneDrive) and every drive with its name and free space. One read at a time: callers share it. */
+  const fsHome = () => fsHomeBusy || (fsHomeBusy = fsHomeRead().finally(() => { fsHomeBusy = null; }));
+  async function fsHomeRead() {
+    // folders and drives are two separate PowerShell reads: run them side by side
+    await Promise.all([!fsPlaces && fsPlacesRead(), Date.now() - fsDrivesAt > 30000 && fsDrivesRead()]);
     // Recent files: Windows keeps a shortcut for each one you opened
     const rdir = path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Recent'); let recent = [];
     try {
@@ -486,6 +482,16 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
         .sort((a, b) => b.m - a.m).slice(0, 20);
     } catch { /* none */ }
     return { places: fsPlaces, drives: fsDrives, recent };
+  }
+  async function fsPlacesRead() {
+    const k = await psJson(`$s=(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders');
+      @{desktop=[Environment]::GetFolderPath('Desktop'); downloads=$s.'{374DE290-123F-4565-9164-39C4925E467B}'; documents=[Environment]::GetFolderPath('MyDocuments');
+        pictures=[Environment]::GetFolderPath('MyPictures'); music=[Environment]::GetFolderPath('MyMusic'); videos=[Environment]::GetFolderPath('MyVideos'); home=$env:USERPROFILE} | ConvertTo-Json -Compress`) || {};
+    fsPlaces = ['desktop', 'downloads', 'documents', 'pictures', 'music', 'videos', 'home'].filter((n) => k[n] && fs.existsSync(k[n])).map((n) => ({ id: n, name: n === 'home' ? require('os').userInfo().username : n[0].toUpperCase() + n.slice(1), path: k[n] }));
+  }
+  async function fsDrivesRead() {
+    const d = await psJson("@(Get-CimInstance Win32_LogicalDisk | % { @{ id=$_.DeviceID; label=$_.VolumeName; type=$_.DriveType; size=[double]$_.Size; free=[double]$_.FreeSpace } }) | ConvertTo-Json -Compress");
+    if (d) { fsDrives = [].concat(d).filter((x) => x.size > 0).map((x) => ({ path: x.id + '\\', name: `${x.label || (x.type === 2 ? 'USB Drive' : x.type === 4 ? 'Network' : 'Local Disk')} (${x.id})`, size: x.size, free: x.free })); fsDrivesAt = Date.now(); }
   }
   const fsAbs = (p) => { p = String(p || ''); if (!/^[a-z]:\\/i.test(p) && !/^\\\\/.test(p)) throw new Error('Not a full path'); return path.normalize(p); };
   /** Names Windows marks hidden (Explorer hides them too). */
@@ -932,9 +938,9 @@ function createHub({ wss, broadcast, getSettings, spotify, openTarget, obs }) {
     }
   }
 
-  function stop() { focus.stop(); power.stop(); quick.stop(); for (const k of Object.keys(timers)) { clearInterval(timers[k]); delete timers[k]; } hub.stop(); media.stop(); if (obs) obs.close(); }
+  function stop() { focus.stop(); power.stop(); quick.stop(); for (const k of Object.keys(timers)) { clearInterval(timers[k]); delete timers[k]; } hub.stop(); bg.stop(); media.stop(); if (obs) obs.close(); }
 
-  return { handle, updateTimers, stop, call: (...a) => hub.call(...a), watchUpdate: () => watch.update(), gameCover: (id, k, kind) => games.cover(id, k, kind),
+  return { handle, updateTimers, stop, call: (...a) => hub.call(...a), watchUpdate: () => { watch.update(); if (wss.clients.size && IS_WIN) fsHome().catch(() => {}); }, /* a phone is here: have the files page's places ready */ gameCover: (id, k, kind) => games.cover(id, k, kind),
     // settings › Game stores (PC only): the key / sign-in code stay on this PC
     gamesDb: () => games.db(), gamesEdit: (b) => games.edit(b),
     stores: { status: () => accounts.status(), loginUrl: accounts.epicLoginUrl,

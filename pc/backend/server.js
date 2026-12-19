@@ -631,6 +631,7 @@ server.listen(PORT, '0.0.0.0', async () => {
   store.getDeck(); // create default deck on first run
   await printPairing();
   if (IS_WIN) input.start().catch((e) => console.error('Keyboard helper failed to start:', e.message));
+  if (IS_WIN) hubMgr.call('ping').catch(() => {}); // start the Windows helper now (~2.5 s), not when the phone first asks; it closes itself after 5 quiet minutes
   if (!args.has('--no-tray')) {
     tray = createTray({
       onPair: () => appWindow(`http://localhost:${PORT}/pair`),
