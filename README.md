@@ -31,7 +31,7 @@ turn on **classic deck** in the phone settings. See [Classic deck](#classic-deck
 ## Windows setup
 
 ### Option A: installer
-Run `PhoneDeck-Setup-<version>.exe` (built with `installer\build.ps1`). It brings its own Node.js,
+Run `PhoneDeck-Setup-<version>.exe` (built with `pc\installer\build.ps1`). It brings its own Node.js,
 starts Phone Deck at sign-in and adds a **Phone Deck** app to the Start menu.
 
 ### Option B: from this folder
@@ -39,9 +39,9 @@ starts Phone Deck at sign-in and adds a **Phone Deck** app to the Start menu.
 2. Put the `phone-deck` folder somewhere permanent.
 3. Double-click **`Setup Phone Deck.cmd`**. It installs the packages, starts Phone Deck at sign-in,
    adds shortcuts, allows it through the firewall (asks for admin), starts it and opens the pairing page.
-   Run `setup.ps1 -Check` first to see what it would do without changing anything.
+   Run `"Setup Phone Deck.cmd" -Check` first to see what it would do without changing anything.
 
-Just trying it? `start.bat` runs it in a console window instead.
+Just trying it? `pc\scripts\start.bat` runs it in a console window instead.
 
 Phone Deck then lives in the tray by the clock:
 - **green** = a phone is connected, **grey** = none, **red** = a problem (hover to read it).
@@ -60,7 +60,7 @@ Other ways in:
 Full screen, QR scanning, vibration, keeps the screen awake, saves files from the PC to the phone's Downloads,
 and wakes the PC over Wi-Fi.
 
-1. Build it once: double-click `android\build-apk.bat` (needs Android Studio).
+1. Build it once: double-click `mobile\android\build-apk.bat` (needs Android Studio).
 2. Open `http://YOUR-PC-IP:8765/app.apk` on the phone (the pairing page shows a QR for it) and install it.
 
 The app shows the pages straight from your PC, so updating the PC updates the screens too.
@@ -72,8 +72,8 @@ The phone then reaches the PC anywhere, encrypted. In the PC settings window you
 answer **only** over Tailscale.
 
 ### Optional: restart or shut down from the sign-in screen
-`setup.ps1 -BootHelper` adds a small helper that runs before anyone signs in
-and lets paired phones restart or shut the PC down. Remove it with `setup.ps1 -RemoveBootHelper`.
+`"Setup Phone Deck.cmd" -BootHelper` adds a small helper that runs before anyone signs in
+and lets paired phones restart or shut the PC down. Remove it with `"Setup Phone Deck.cmd" -RemoveBootHelper`.
 
 ---
 
@@ -152,12 +152,12 @@ Set it by tapping the active page tab in edit mode.
 
 | Problem | Fix |
 |---|---|
-| Phone can't find or open the PC | Same Wi-Fi? Set the Wi-Fi to **Private** in Windows Settings → Network, and run `scripts\allow-firewall.bat` as admin. Guest/office networks often block device-to-device traffic. |
+| Phone can't find or open the PC | Same Wi-Fi? Set the Wi-Fi to **Private** in Windows Settings → Network, and run `pc\scripts\allow-firewall.bat` as admin. Guest/office networks often block device-to-device traffic. |
 | Wrong address on the pairing page (VPN, WSL, Hyper-V) | The pairing page has a "Wrong network?" picker with your other addresses. |
 | Shortcuts don't reach an app | Windows blocks input into apps running **as administrator** unless Phone Deck also runs as admin. |
 | Tray icon is red | Hover it, or open the settings window: *Problems* says what is failing. |
 | Phone says "no longer paired" | The phone was removed in the settings window; pair again. |
-| Port 8765 is taken | Set `"port"` in `%APPDATA%\PhoneDeck\settings.json`, or run with `set PORT=9000 && start.bat`. |
+| Port 8765 is taken | Set `"port"` in `%APPDATA%\PhoneDeck\settings.json`, or run with `set PORT=9000 && pc\scripts\start.bat`. |
 
 Everything Phone Deck keeps lives in `%APPDATA%\PhoneDeck\` (`settings.json`, `deck.json`, `clients.json`,
 `agent.log`, and a few files for Spotify, games, sites and workspaces). Delete `deck.json` to get the default buttons back.
@@ -175,26 +175,34 @@ Everything Phone Deck keeps lives in `%APPDATA%\PhoneDeck\` (`settings.json`, `d
 
 ## Project layout
 
+Two halves: `pc/` runs on Windows, `mobile/` runs on the phone.
+The only link between them: the PC backend sends the phone the files in `mobile/web`.
+
 ```
-src/server.js            HTTP + WebSocket server, pairing, tray, PC-only settings API
-src/run.js               keeps the agent running (restarts it if it crashes), writes agent.log
-src/hub.js               the phone pages: web, files, windows, display, apps; routes to the modules below
-src/focus.js power.js quick.js docker.js games.js watch.js spotify.js obs.js accounts.js
-src/store.js             settings / deck / paired phones (JSON in %APPDATA%\PhoneDeck)
-src/actions/*.js         classic deck action types (registry in index.js)
-src/tiles/*.js           classic deck live tiles (registry + polling in index.js)
-src/platform/            Windows helpers in PowerShell (winhub.ps1 does most of it), key names
-src/boot.js              the sign-in screen helper
-public/                  phone app (app.js = classic deck, zones.js = the pages) + PC pairing and settings pages
-android/                 Android app (WebView shell); build-apk.bat
-desktop/                 the Phone Deck Windows app (a window around the settings page)
-installer/               Inno Setup installer; build.ps1
-defaults/deck.json       default classic deck
-test/                    `npm test`
+pc/                          everything on the PC  (run npm commands in here)
+  backend/server.js          HTTP + WebSocket server, pairing, tray, PC-only settings API
+  backend/run.js             keeps the agent running (restarts it if it crashes), writes agent.log
+  backend/hub.js             the phone pages: web, files, windows, display, apps; routes to the modules below
+  backend/focus.js power.js quick.js docker.js games.js watch.js spotify.js obs.js accounts.js
+  backend/store.js           settings / deck / paired phones (JSON in %APPDATA%\PhoneDeck)
+  backend/actions/*.js       classic deck action types (registry in index.js)
+  backend/tiles/*.js         classic deck live tiles (registry + polling in index.js)
+  backend/platform/          Windows helpers in PowerShell (winhub.ps1 does most of it), key names, tray icons
+  backend/boot.js            the sign-in screen helper
+  ui/                        PC screens: pair.html and settings.html
+  desktop/                   the Phone Deck Windows app (a window around the PC screens)
+  installer/                 Inno Setup installer; build.ps1
+  scripts/                   setup.ps1, uninstall.ps1, start.bat, firewall and autostart helpers
+  defaults/deck.json         default classic deck
+  test/                      `npm test`
+mobile/                      everything on the phone
+  web/                       phone screens (app.js = classic deck, zones.js = the pages)
+  android/                   Android app (WebView shell); build-apk.bat
+dist/                        build output: PhoneDeck.apk, the installer (not in git)
 ```
 
 ### Adding a classic deck action type
-Create `src/actions/myaction.js`:
+Create `pc/backend/actions/myaction.js`:
 ```js
 module.exports = {
   type: 'myaction',
@@ -204,9 +212,9 @@ module.exports = {
   async run({ thing }, ctx) { /* do it */ return { message: 'Done' }; },
 };
 ```
-and add it to the list in `src/actions/index.js`. The phone's button editor builds its form from `fields`.
+and add it to the list in `pc/backend/actions/index.js`. The phone's button editor builds its form from `fields`.
 Return `{ output: { title, text } }` to show a result sheet on the phone.
 
 ### Adding a live tile provider
-Create `src/tiles/mytile.js` with `{ type, name, icon, fields, minInterval, defaultInterval, async read(params, ctx) }`
-where `read` returns `{ value, sub?, state?: 'ok'|'warn'|'bad', level?: 0..1 }`, and add it to `src/tiles/index.js`.
+Create `pc/backend/tiles/mytile.js` with `{ type, name, icon, fields, minInterval, defaultInterval, async read(params, ctx) }`
+where `read` returns `{ value, sub?, state?: 'ok'|'warn'|'bad', level?: 0..1 }`, and add it to `pc/backend/tiles/index.js`.

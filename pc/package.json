@@ -1,0 +1,19 @@
+{
+  "name": "phone-deck",
+  "version": "0.7.0",
+  "description": "Turn your Android phone into a Stream Deck-style button pad for your Windows PC.",
+  "main": "backend/server.js",
+  "private": true,
+  "scripts": {
+    "start": "node backend/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  },
+  "license": "MIT"
+}
