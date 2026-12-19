@@ -2,8 +2,8 @@
 #   -Check             only say what would be done; change nothing.
 #   -BootHelper        also add the "before sign-in" helper (Windows asks for admin). See pc/backend/boot.js.
 #   -RemoveBootHelper  take that helper away again.
-# Steps: Node.js present? -> packages -> start at sign-in -> "Pair a phone" desktop shortcut
-#        -> firewall rule (asks for admin) -> start Phone Deck and open the pairing page.
+# Steps: Node.js (offers to install it) -> packages -> start at sign-in -> Start menu and desktop shortcuts
+#        -> firewall rule (asks for admin) -> Public network check -> start Phone Deck and open the pairing page.
 param([switch]$Check, [switch]$BootHelper, [switch]$RemoveBootHelper)
 $ErrorActionPreference = 'Stop'
 $here = Split-Path $PSScriptRoot  # the pc folder
@@ -12,8 +12,18 @@ function Step($text) { Write-Host "`n> $text" -ForegroundColor Green }
 function Info($text) { Write-Host "  $text" }
 function Would($text) { $script:todo++; Write-Host "  $(if ($Check) { 'would: ' } else { '' })$text" -ForegroundColor Yellow }
 
+# the port Phone Deck answers on: settings.json can change it (default 8765)
+$port = 8765
+try { $p = (Get-Content (Join-Path $env:APPDATA 'PhoneDeck\settings.json') -Raw | ConvertFrom-Json).port; if ($p) { $port = [int]$p } } catch { }
+
 Step 'Node.js'
 $node = (Get-Command node -ErrorAction SilentlyContinue).Source
+if (-not $node -and -not $Check -and (Get-Command winget -ErrorAction SilentlyContinue) -and (Read-Host '  Node.js is not installed. Install it now with winget? (y/n)') -match '^y') {
+  winget install --id OpenJS.NodeJS.LTS -e --accept-package-agreements --accept-source-agreements
+  # this window still has the old PATH: read it again so node is found without reopening
+  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+  $node = (Get-Command node -ErrorAction SilentlyContinue).Source
+}
 if (-not $node) {
   Write-Host '  Node.js is not installed. Install it first (then run setup again):' -ForegroundColor Red
   Write-Host '    winget install OpenJS.NodeJS.LTS'
@@ -58,7 +68,14 @@ if (Test-Path $exe) {
     if (Test-Lnk $lnk $exe) { Info "already there: $lnk" }
     else { Would "create $lnk"; if (-not $Check) { $sc = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); $sc.TargetPath = $exe; $sc.WorkingDirectory = Split-Path $exe; $sc.Description = 'Phone Deck settings'; $sc.Save() } }
   }
-} else { Info 'the app is not built (needs the .NET SDK): settings open in Edge instead' }
+} else {
+  # no app (needs the .NET SDK): a Start menu entry that opens the settings page in the browser, so "Start menu > Phone Deck" still works
+  Info 'the app is not built (needs the .NET SDK): settings open in the browser instead'
+  $url = Join-Path ([Environment]::GetFolderPath('Programs')) 'Phone Deck.url'
+  $want = "[InternetShortcut]`r`nURL=http://localhost:$port/settings`r`n"
+  if ((Test-Path $url) -and (Get-Content $url -Raw) -eq $want) { Info "already there: $url" }
+  else { Would "create $url"; if (-not $Check) { Set-Content -Path $url -Value $want -Encoding ASCII -NoNewline } }
+}
 
 Step 'Firewall (lets the phone reach this PC on private networks)'
 $rule = Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue | Where-Object { $_.Program -ieq $node } | Get-NetFirewallRule -ErrorAction SilentlyContinue | Where-Object { $_.Enabled -eq 'True' -and $_.Direction -eq 'Inbound' -and $_.Action -eq 'Allow' }
@@ -68,6 +85,17 @@ else {
   if (-not $Check) {
     $cmd = "New-NetFirewallRule -DisplayName 'Phone Deck (node.exe)' -Program '$node' -Direction Inbound -Action Allow -Profile Private"
     Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '-NoProfile', '-Command', $cmd
+  }
+}
+
+Step 'Network type (Windows only lets phones in on Private networks)'
+# a new Wi-Fi is often marked Public: the firewall rule above then doesn't apply and the phone can't find the PC
+$public = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue | Where-Object { $_.NetworkCategory -eq 'Public' -and $_.InterfaceAlias -notmatch 'Tailscale|vEthernet|VirtualBox|VMware' })
+if (-not $public) { Info 'Private: phones on this network can reach the PC' }
+foreach ($n in $public) {
+  Would "set ""$($n.Name)"" ($($n.InterfaceAlias)) to Private (asks for admin). Only say yes for your home network."
+  if (-not $Check -and (Read-Host "  ""$($n.Name)"" is Public, so phones can't connect. Is it your home network? Make it Private (y/n)") -match '^y') {
+    Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '-NoProfile', '-Command', "Set-NetConnectionProfile -InterfaceIndex $($n.InterfaceIndex) -NetworkCategory Private"
   }
 }
 
@@ -88,13 +116,17 @@ if ($BootHelper -or $RemoveBootHelper) {
 }
 
 Step 'Start Phone Deck'
-$running = try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 http://127.0.0.1:8765/api/hello).StatusCode -eq 200 } catch { $false }
-if ($running) { Info 'already running (tray icon by the clock)' }
+$up = { try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 "http://127.0.0.1:$port/api/hello").StatusCode -eq 200 } catch { $false } }
+if (& $up) { Info 'already running (tray icon by the clock)' }
 else {
   Would 'start it now'
   # with the app built, the .vbs was removed above: start it the same way sign-in does
-  if (-not $Check) { if (Test-Path $appExe) { Start-Process $appExe -ArgumentList '--startup' } else { Start-Process wscript.exe -ArgumentList "`"$startup`"" }; Start-Sleep 5 }
+  if (-not $Check) { if (Test-Path $appExe) { Start-Process $appExe -ArgumentList '--startup' } else { Start-Process wscript.exe -ArgumentList "`"$startup`"" } }
 }
-if (-not $Check) { Start-Process 'http://localhost:8765/pair' }
+if (-not $Check) {
+  # the app's own pair window waits for Phone Deck by itself; the browser needs it running first (up to 30 s)
+  if (Test-Path $appExe) { Start-Process $appExe -ArgumentList 'pair' }
+  else { for ($i = 0; $i -lt 30 -and -not (& $up); $i++) { Start-Sleep 1 }; Start-Process "http://localhost:$port/pair" }
+}
 
 Write-Host "`n$(if ($Check) { "check done: $todo thing(s) to do" } else { 'Done. Scan the QR code on the pairing page with the Phone Deck app.' })" -ForegroundColor Green

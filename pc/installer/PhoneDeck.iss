@@ -41,6 +41,7 @@ WelcomeLabel2=This installs [name/ver] on your PC.%n%nPhone Deck turns your Andr
 
 [Tasks]
 Name: startup; Description: "Start Phone Deck when I sign in (recommended)"
+Name: firewall; Description: "Let phones on my home Wi-Fi reach Phone Deck (Windows asks for permission once)"
 Name: desktopicon; Description: "Create a desktop shortcut"
 
 [InstallDelete]
@@ -61,19 +62,31 @@ Name: "{autodesktop}\Phone Deck"; Filename: "{app}\Phone Deck.exe"; Tasks: deskt
 Name: "{userstartup}\Phone Deck"; Filename: "{app}\Phone Deck.exe"; Parameters: "--startup"; Comment: "Starts Phone Deck in the background"; Tasks: startup
 
 [Run]
-; allow Phone Deck's own node.exe on home (private) networks, only when installing as admin
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Phone Deck"" dir=in action=allow program=""{app}\node\node.exe"" profile=private"; Flags: runhidden; Check: IsAdminInstallMode
+; allow Phone Deck's own node.exe on home (private) networks. A normal install (just for you, no admin) asks for
+; admin only for this; without it the phone often can't find the PC. Old rule first, so an update doesn't add a second one.
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Phone Deck"""; Flags: runhidden; Tasks: firewall; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Phone Deck"" dir=in action=allow program=""{app}\node\node.exe"" profile=private"; Flags: runhidden; Tasks: firewall; Check: IsAdminInstallMode
+Filename: "{sys}\cmd.exe"; Parameters: "/c netsh advfirewall firewall delete rule name=""Phone Deck"" & netsh advfirewall firewall add rule name=""Phone Deck"" dir=in action=allow program=""{app}\node\node.exe"" profile=private"; Verb: runas; Flags: shellexec runhidden waituntilterminated; Tasks: firewall; Check: not IsAdminInstallMode
 Filename: "{app}\Phone Deck.exe"; Parameters: "--startup"; Flags: nowait
 Filename: "{app}\Phone Deck.exe"; Parameters: "pair"; Description: "Open Phone Deck and pair a phone"; Flags: postinstall nowait skipifsilent
 
 [UninstallRun]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-CimInstance Win32_Process | ? {{ $_.ExecutablePath -like '{app}\*' } | % {{ Stop-Process -Id $_.ProcessId -Force }"""; Flags: runhidden; RunOnceId: stop
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Phone Deck"""; Flags: runhidden; Check: IsAdminInstallMode; RunOnceId: fw
+; installed just for you: the rule needs admin to remove, so ask only when it is really there
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Phone Deck"""; Verb: runas; Flags: shellexec runhidden waituntilterminated; Check: (not IsAdminInstallMode) and FirewallRuleThere; RunOnceId: fwuser
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"
 
 [Code]
+// the "Phone Deck" firewall rule exists (reading rules needs no admin; netsh answers 1 when none match)
+function FirewallRuleThere(): Boolean;
+var Code: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\netsh.exe'), 'advfirewall firewall show rule name="Phone Deck"', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+end;
+
 // a running Phone Deck locks its files: stop it before copying (it is started again at the end)
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer;

@@ -204,6 +204,20 @@ async function tsSameOwner(ip) {
   const mine = me?.Self?.UserID; const theirs = who?.Node?.User;
   return !!mine && mine === theirs && who?.UserProfile?.ID === mine && !(who.Node.Tags || []).length;
 }
+// Windows marks a new Wi-Fi "Public", and the firewall then keeps phones out (rules allow Private networks only).
+// The pairing page and settings show it with a fix button. Answers at once with the last result; re-read at most every 30 s.
+let pubNets = { at: 0, list: [], busy: false };
+function publicNets() {
+  if (IS_WIN && !pubNets.busy && Date.now() - pubNets.at > 30000) {
+    pubNets.busy = true;
+    require('child_process').execFile('powershell', ['-NoProfile', '-Command', "@(Get-NetConnectionProfile | ? { $_.NetworkCategory -eq 'Public' } | % { @{ name = $_.Name; alias = $_.InterfaceAlias; index = $_.InterfaceIndex } }) | ConvertTo-Json -Compress"],
+      { windowsHide: true, timeout: 15000 }, (e, out) => {
+        let l = []; try { l = [].concat(JSON.parse(String(out)) || []); } catch { /* keep none */ }
+        pubNets = { at: Date.now(), busy: false, list: l.filter((n) => n && !/tailscale|vethernet|virtualbox|vmware|wsl/i.test(n.alias)) };
+      });
+  }
+  return pubNets.list;
+}
 const pairAsks = new Map(); // Wi-Fi "Allow on the PC" requests: id -> { ip, name, at, token?, denied? }
 const isPrivate = (ip) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
 const allowedFrom = (req) => isLocal(req) || !store.getSettings().tailscaleOnly || isTailscale(req.socket.remoteAddress);
@@ -303,7 +317,7 @@ async function handleHttp(req, res) {
           return { ...a, url: u, qr: await svg(u) }; // no PIN inside: the phone asks, you click Allow
         }));
         return send(res, 200, {
-          url, pin, qr: await svg(url), addresses,
+          url, pin, qr: await svg(url), addresses, publicNets: publicNets(),
           pairAsks: [...pairAsks.values()].filter((a) => !a.token && !a.denied && a.at > Date.now() - 120000).map((a) => ({ id: a.id, name: a.name, ip: a.ip })),
           clients: store.listClients().map(({ hash, ...c }) => ({ ...c, online: online().some((w) => w.clientId === c.id) })),
           dataDir: store.dataDir,
@@ -321,7 +335,7 @@ async function handleHttp(req, res) {
           supervised: !!process.env.PD_SUPERVISED, port: PORT, tailscale: ts?.address || '', wifi: (lanAddresses().find((a) => !a.virtual) || {}).address || '',
           tailscaleOnly: !!st.tailscaleOnly, tsAutoPair: st.tsAutoPair !== false, wifiPair: st.wifiPair === 'open' ? 'open' : 'allow',
           pairAsks: [...pairAsks.values()].filter((a) => !a.token && !a.denied && a.at > Date.now() - 120000).map((a) => ({ id: a.id, name: a.name, ip: a.ip })), hiddenZones: st.hiddenZones || [],
-          pid: process.pid,
+          pid: process.pid, publicNets: publicNets(),
           problems: [...problems].map(([key, p]) => ({ key, ...p })),
           phones: store.listClients().map(({ hash, ...c }) => ({ ...c, online: online().some((w) => w.clientId === c.id) })),
         });
@@ -346,6 +360,13 @@ async function handleHttp(req, res) {
       if (p === '/api/local/restart' && req.method === 'POST') {
         if (!process.env.PD_SUPERVISED) return send(res, 400, { error: 'Restart works when Phone Deck was started at sign-in (backend/run.js).' });
         send(res, 200, { ok: true }); tray?.stop(); return setTimeout(() => process.exit(75), 300);
+      }
+      if (p === '/api/local/private' && req.method === 'POST') { // "Make it Private": Windows asks for admin
+        const { index } = await readBody(req); const n = publicNets().find((x) => x.index === index);
+        if (!n || !Number.isInteger(index)) return send(res, 400, { error: 'That network is not Public any more' });
+        require('child_process').execFile('powershell', ['-NoProfile', '-Command', `Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList '-NoProfile','-Command','Set-NetConnectionProfile -InterfaceIndex ${index} -NetworkCategory Private'`],
+          { windowsHide: true }, () => { pubNets.at = 0; publicNets(); }); // read again right after, so the warning goes away
+        return send(res, 200, { ok: true });
       }
       if (p === '/api/local/new-pin' && req.method === 'POST') { pin = newPin(); printPairing(); return send(res, 200, { pin }); }
       if (p === '/api/local/pairask' && req.method === 'POST') { // Allow / Deny a phone asking on Wi-Fi

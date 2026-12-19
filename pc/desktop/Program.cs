@@ -15,8 +15,19 @@ using Microsoft.Web.WebView2.WinForms;
 
 static class Program
 {
-    const int Port = 8765;
     static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PhoneDeck");
+    /// The port Phone Deck answers on: "port" in settings.json when it is set there, else 8765 (same as the agent).
+    static readonly int Port = ReadPort();
+    static int ReadPort()
+    {
+        try
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(Data, "settings.json")), "\"port\"\\s*:\\s*(\\d+)");
+            if (m.Success && int.TryParse(m.Groups[1].Value, out int p) && p > 0 && p < 65536) return p;
+        }
+        catch { }
+        return 8765;
+    }
 
     [STAThread]
     static void Main(string[] args)

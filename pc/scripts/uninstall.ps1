@@ -25,7 +25,7 @@ foreach ($f in 'Phone Deck.lnk', 'Phone Deck.vbs') {
 if (-not $found) { Info 'not set up' }
 
 Step 'Start menu and desktop shortcuts'
-foreach ($l in (Join-Path ([Environment]::GetFolderPath('Programs')) 'Phone Deck.lnk'), (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Phone Deck.lnk')) {
+foreach ($l in (Join-Path ([Environment]::GetFolderPath('Programs')) 'Phone Deck.lnk'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Phone Deck.url'), (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Phone Deck.lnk')) {
   if (Test-Path $l) { Would "delete $l"; if (-not $Check) { Remove-Item $l } }
 }
 Get-Process 'Phone Deck' -ErrorAction SilentlyContinue | ForEach-Object { if (-not $Check) { $_.CloseMainWindow() | Out-Null } }
@@ -34,9 +34,10 @@ Step 'old "Pair a phone" desktop shortcut'
 $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Pair a phone (Phone Deck).url'
 if (Test-Path $lnk) { Would "delete $lnk"; if (-not $Check) { Remove-Item $lnk } } else { Info 'not there' }
 
-Step 'Firewall rule added by setup'
-if (Get-NetFirewallRule -DisplayName 'Phone Deck (node.exe)' -ErrorAction SilentlyContinue) { Would 'remove the "Phone Deck (node.exe)" rule (asks for admin)'; $admin += "Remove-NetFirewallRule -DisplayName 'Phone Deck (node.exe)'" }
-else { Info 'none (any other node.exe rule is left alone: other programs may need it)' }
+Step 'Firewall rules added by setup and allow-firewall.bat'
+$rules = @('Phone Deck (node.exe)', 'Phone Deck') | Where-Object { Get-NetFirewallRule -DisplayName $_ -ErrorAction SilentlyContinue }
+foreach ($r in $rules) { Would "remove the ""$r"" rule (asks for admin)"; $admin += "Remove-NetFirewallRule -DisplayName '$r'" }
+if (-not $rules) { Info 'none (any other node.exe rule is left alone: other programs may need it)' }
 
 Step 'Sign-in screen helper'
 cmd /c 'schtasks /Query /TN "Phone Deck (sign-in screen)" >nul 2>&1'

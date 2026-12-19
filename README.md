@@ -152,7 +152,7 @@ Set it by tapping the active page tab in edit mode.
 
 | Problem | Fix |
 |---|---|
-| Phone can't find or open the PC | Same Wi-Fi? Set the Wi-Fi to **Private** in Windows Settings → Network, and run `pc\scripts\allow-firewall.bat` as admin. Guest/office networks often block device-to-device traffic. |
+| Phone can't find or open the PC | Same Wi-Fi? If your Wi-Fi is set to **Public**, the pairing page and settings window show a **Make it Private** button (only for your home network). Still stuck: run `pc\scripts\allow-firewall.bat` as admin. Guest/office networks often block device-to-device traffic. |
 | Wrong address on the pairing page (VPN, WSL, Hyper-V) | The pairing page has a "Wrong network?" picker with your other addresses. |
 | Shortcuts don't reach an app | Windows blocks input into apps running **as administrator** unless Phone Deck also runs as admin. |
 | Tray icon is red | Hover it, or open the settings window: *Problems* says what is failing. |
@@ -192,7 +192,7 @@ pc/                          everything on the PC  (run npm commands in here)
   ui/                        PC screens: pair.html and settings.html
   desktop/                   the Phone Deck Windows app (a window around the PC screens)
   installer/                 Inno Setup installer; build.ps1
-  scripts/                   setup.ps1, uninstall.ps1, start.bat, firewall and autostart helpers
+  scripts/                   setup.ps1, uninstall.ps1, start.bat, allow-firewall.bat
   defaults/deck.json         default classic deck
   test/                      `npm test`
 mobile/                      everything on the phone

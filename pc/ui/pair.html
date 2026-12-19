@@ -113,6 +113,7 @@
           <li><div><b>Click Allow here</b><br><span>Your own phones on Tailscale connect by themselves.</span></div></li>
         </ol>
         <div id="asks"></div>
+        <div id="netWarn"></div>
         <a href="#" id="showPin" class="pinlink">use a PIN instead</a>
         <div class="pinbox" id="pinBox" hidden>
           <div class="pinlabel">PIN<span class="sp"></span><button id="newPin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>New PIN</button></div>
@@ -169,6 +170,17 @@
           const go = async (allow) => { await fetch('/api/local/pairask', { method: 'POST', body: JSON.stringify({ id: a.id, allow }) }); load(); };
           no.onclick = () => go(false); yes.onclick = () => go(true);
           $('asks').append(d);
+        }
+      }
+      // a Public network keeps phones out (Windows' firewall): say so, with a one-click fix
+      const nk = (info.publicNets || []).map((n) => n.index).join();
+      if (nk !== $('netWarn').dataset.k) {
+        $('netWarn').dataset.k = nk; $('netWarn').innerHTML = '';
+        for (const n of info.publicNets || []) {
+          const d = document.createElement('div'); d.className = 'ask';
+          d.innerHTML = '<b>"' + esc(n.name) + '" is set to Public, so phones can\'t reach this PC. Is it your home network?</b><button class="yes">Make it Private</button>';
+          d.querySelector('button').onclick = async (e) => { e.target.disabled = true; e.target.textContent = 'Click Yes in the Windows box…'; await fetch('/api/local/private', { method: 'POST', body: JSON.stringify({ index: n.index }) }); };
+          $('netWarn').append(d);
         }
       }
       $('apkBox').hidden = !info.apk;
