@@ -81,7 +81,12 @@
     button.primary { background: var(--blue); border-color: var(--blue); color: #fff; } button.primary:hover { filter: brightness(1.1); }
     .switch { position: relative; width: 44px; height: 24px; flex: none; }
     .sinp { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line2); color: var(--text); border-radius: 9px; padding: 7px 10px; font: inherit; user-select: text; }
-    .sform { display: flex; gap: 8px; padding: 0 0 12px 52px; } .sform[hidden] { display: none; }
+    .sform { display: flex; gap: 8px; padding: 0 18px 12px 52px; } .sform[hidden] { display: none; }
+    .steps { margin: 0 18px 10px 52px; padding: 12px 16px 12px 34px; border-radius: 10px; background: var(--card2); border: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+    .steps li { margin: 3px 0; padding-left: 4px; } .steps li::marker { color: var(--faint); font-weight: 600; }
+    .steps b { color: var(--text); font-weight: 600; } .steps a { color: var(--blue); }
+    .steps code { font: 12px "Cascadia Mono", Consolas, monospace; color: var(--text); background: #ffffff0d; padding: 1px 6px; border-radius: 5px; user-select: text; }
+    .steps .cp { padding: 1px 8px; font-size: 11.5px; margin-left: 4px; } .steps .tip { margin-top: 8px; font-size: 12px; color: var(--faint); }
     .gform { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 14px; border-bottom: 1px solid var(--line); margin-bottom: 12px; } .gform[hidden] { display: none; }
     .gform #gName { flex: 2 1 200px; } .gform #gLink { flex: 3 1 260px; } .gsel { flex: 0 0 170px; }
     .gtools { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; } .gtabs { display: flex; gap: 6px; }
@@ -361,19 +366,36 @@
   // game stores: Steam (official key) and Epic (sign in on Epic's page, paste the code it shows)
   const STORES = {
     steam: { name: 'Steam', ic: '#1b2838;color:#66c0f4', getBtn: 'Get my key', ph: 'Paste your Steam Web API key',
-      how: 'Click "Get my key", sign in to Steam, type any name (like localhost) as the domain, then copy the key here.' },
+      how: 'Not connected · follow the steps below',
+      steps: ['Open <b>Steam</b> on this PC and make sure you are signed in.',
+        'Click <b>Get my key</b> (right). Steam\'s key page opens in your browser: sign in there too.',
+        'For <b>Domain name</b> type <code>localhost</code>, tick the agreement and click <b>Register</b>.',
+        'Copy the <b>Key</b> it shows, paste it in the box below and click <b>Connect</b>.'],
+      tip: 'Says "Steam sent no games"? In Steam › your profile › Edit Profile › Privacy Settings, set <b>Game details</b> to Public.' },
     epic: { name: 'Epic Games', ic: '#ffffff14;color:#fff', getBtn: 'Sign in to Epic', ph: 'Paste the authorizationCode Epic shows',
-      how: 'Click "Sign in to Epic" and sign in. The page then shows a short text: copy the authorizationCode (32 letters and numbers) here. Unofficial way, the same free tools like Heroic use.' },
+      how: 'Not connected · follow the steps below',
+      steps: ['Click <b>Sign in to Epic</b> (right) and sign in on Epic\'s page in your browser.',
+        'The page then shows a short text with <code>"authorizationCode":"…"</code>.',
+        'Copy that code (32 letters and numbers; copying the whole text is fine too), paste it below and click <b>Connect</b>.'],
+      tip: 'The code works for a few minutes only: if Epic refuses it, sign in again for a new one. This is the same unofficial way free tools like Heroic use.' },
   };
+  /** The numbered "how to connect" guide under an account that isn't connected yet. */
+  function howTo(steps, tip) {
+    const d = document.createElement('div'); d.className = 'steps';
+    d.innerHTML = '<ol style="margin:0;padding:0">' + steps.map((s) => '<li>' + s + '</li>').join('') + '</ol>' + (tip ? '<div class="tip">' + tip + '</div>' : '');
+    for (const b of d.querySelectorAll('[data-copy]')) b.onclick = () => navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Copied'), () => toast('Copy failed: select it by hand'));
+    return d;
+  }
   async function loadStores() {
     const st = await (await fetch('/api/local/stores')).json().catch(() => null); if (!st) return;
-    const box = $('storeList'); box.innerHTML = '';
+    const box = $('storeList');
     // Spotify first: its own sign-in page opens in your browser (Spotify only accepts this PC as the return address)
     const sp = await (await fetch('/api/local/spotify')).json().catch(() => ({}));
+    box.innerHTML = ''; // after both answers: two loads at once (page open + menu) then can't both add rows
     const spPost = (b) => fetch('/api/local/spotify', { method: 'POST', body: JSON.stringify(b) }).then((x) => x.json()).catch(() => ({ error: 'Phone Deck did not answer' }));
     const sr = document.createElement('div'); sr.className = 'item';
     sr.innerHTML = '<div class="ic" style="background:#1db95422;color:#1ed760">' + svg('<circle cx="12" cy="12" r="9"/><path d="M7.5 9.5c3-1 6.5-.7 9 .8M8 12.7c2.5-.7 5.3-.4 7.4.8M8.6 15.6c2-.5 4-.3 5.6.6"/>') + '</div>'
-      + '<div class="t"><b>Spotify</b><span>' + (sp.connected ? 'Connected' + (sp.user ? ' as ' + esc(sp.user) : '') : sp.configured ? 'Click "Sign in to Spotify": its page opens in your browser. Come back here after.' : 'Needs your own Spotify Client ID first (free): developer.spotify.com › Create app, redirect URI ' + esc(sp.redirectUri || '')) + '</span></div>'
+      + '<div class="t"><b>Spotify</b><span>' + (sp.connected ? 'Connected' + (sp.user ? ' as ' + esc(sp.user) : '') : sp.configured ? 'Client ID saved · last step: click "Sign in to Spotify"' : 'Not connected · follow the steps below') + '</span></div>'
       + (sp.connected ? '<span class="pill p-green"><i></i>On</span><button class="danger">Disconnect</button>' : sp.configured ? '<button>Sign in to Spotify</button>' : '');
     const sf = document.createElement('div'); sf.className = 'sform'; sf.hidden = !!sp.configured;
     sf.innerHTML = '<input class="sinp" autocomplete="off" spellcheck="false" placeholder="Paste your Spotify Client ID"><button>Save</button>';
@@ -386,7 +408,18 @@
       await spPost({ login: true }); toast('Opened in your browser'); const t = setInterval(async () => { const s2 = await (await fetch('/api/local/spotify')).json().catch(() => ({})); if (s2.connected) { clearInterval(t); toast('Spotify connected'); loadStores(); } }, 3000); setTimeout(() => clearInterval(t), 180000);
     };
     sf.querySelector('button').onclick = async () => { const r = await spPost({ clientId: sf.querySelector('input').value }); if (r.error) return toast(r.error); toast('Saved · now sign in'); loadStores(); };
-    box.append(sr, sf);
+    box.append(sr);
+    if (!sp.connected) {
+      const uri = esc(sp.redirectUri || '');
+      box.append(howTo([
+        'Open the <a href="https://developer.spotify.com/dashboard" target="_blank">Spotify developer dashboard</a> and sign in with your Spotify account (it\'s free).',
+        'Click <b>Create app</b>. Any name and description are fine.',
+        'Under <b>Redirect URIs</b> add <code>' + uri + '</code><button class="ghost cp" data-copy="' + uri + '">Copy</button> and tick <b>Web API</b>. Click <b>Save</b>.',
+        'Open the app\'s <b>Settings</b>, copy the <b>Client ID</b>, paste it in the box below and click <b>Save</b>.' + (sp.configured ? ' <b style="color:var(--green)">✓ done</b>' : ''),
+        'Click <b>Sign in to Spotify</b> (right), then <b>Agree</b> on Spotify\'s page. This window turns to "Connected" by itself.',
+      ], 'Playing music from the phone needs Spotify <b>Premium</b> (Spotify\'s rule for apps). The sign-in stays on this PC.'));
+    }
+    box.append(sf);
     for (const k of Object.keys(STORES)) {
       const d = STORES[k], s = st[k] || {};
       const r = document.createElement('div'); r.className = 'item';
@@ -412,7 +445,7 @@
         inp.value = ''; toast(d.name + ' connected' + (res.count != null ? ' · ' + res.count + ' games' : ' · loading your games')); loadStores(); setTimeout(loadStores, 20000);
       };
       inp.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
-      box.append(r, f);
+      box.append(r, ...(s.connected ? [] : [howTo(d.steps, d.tip)]), f);
     }
   }
   loadStores();
