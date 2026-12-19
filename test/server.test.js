@@ -23,11 +23,17 @@ test.before(async () => {
   }
 });
 test.after(async () => {
-  // Windows won't delete the folder until the server has really exited.
+  // Windows won't delete the folder until the server has really exited, and the programs it started too:
+  // a git or cmd it was running in the folder would otherwise keep it open. /T ends the whole tree.
   if (proc.exitCode === null && proc.signalCode === null) {
-    await new Promise((resolve) => { proc.once('exit', resolve); proc.kill(); });
+    await new Promise((resolve) => {
+      proc.once('exit', resolve);
+      if (process.platform === 'win32') require('node:child_process').execFile('taskkill', ['/PID', String(proc.pid), '/T', '/F'], () => {});
+      else proc.kill();
+    });
   }
-  try { fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* a helper may still hold it for a moment: it's only a temp folder */ }
+  // Windows (often the virus scanner) can hold just-deleted files for a few seconds: keep trying, like pc.test.js
+  fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 });
 
 const url = (p) => `http://127.0.0.1:${PORT}${p}`;
