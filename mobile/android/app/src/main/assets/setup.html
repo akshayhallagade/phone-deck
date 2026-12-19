@@ -71,7 +71,7 @@
   <img class="mark" id="mark" src="m02-search.svg" alt="">
   <div class="meta" id="meta">phone-deck · first run</div>
   <h1>pair --with-pc<span class="cur"></span></h1>
-  <p class="lead">Open Phone Deck on your Windows PC (start.bat), then pick it below or scan its code.</p>
+  <p class="lead">Open Phone Deck on your Windows PC (Start menu › Phone Deck), then pick it below or scan its code.</p>
   <section class="list">
     <div class="sec-row"><div class="sec" id="foundLabel">// wifi · looking for pcs…</div>
       <button type="button" class="icon-only" id="rescan" aria-label="Scan again"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7 M20 4v7h-7"/></svg></button></div>
@@ -203,7 +203,7 @@
       const vals = Object.values(r);
       if (vals.includes('ok')) { mark('m03-connect'); return say('The PC answers now · connecting…'); }
       mark('m06-offline');
-      if (vals.includes('refused')) return say("The PC is on, but Phone Deck isn't running on it. Sign in to Windows, or start Phone Deck from its tray icon or start.bat.");
+      if (vals.includes('refused')) return say("The PC is on, but Phone Deck isn't running on it. Sign in to Windows, or open Phone Deck from its Start menu.");
       if (ts.length && !net.vpn) return say(net.wifi ? 'Tailscale is off on this phone. Turn it on to reach the PC away from home. At home: is the PC asleep or off?' : 'Tailscale is off on this phone. Turn it on in the Tailscale app.', true);
       say(net.wifi ? "The PC doesn't answer. It's probably asleep or off (or Phone Deck isn't running)." : "The PC doesn't answer over the internet. It's probably asleep or off, or Tailscale is off on the PC.", true);
     };
