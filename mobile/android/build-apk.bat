@@ -19,7 +19,7 @@ if not exist "%SDK%" (
 set "SDKESC=%SDK:\=\\%"
 > local.properties echo sdk.dir=%SDKESC%
 
-call gradlew.bat --no-daemon assembleRelease
+call "%~dp0gradlew.bat" --no-daemon assembleRelease
 if errorlevel 1 exit /b 1
 
 if not exist ..\..\dist mkdir ..\..\dist
